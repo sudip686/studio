@@ -1,0 +1,20 @@
+/* Type tokens — one system: wide grotesk display + mono for data + Inter body.
+   Loaded after every other stylesheet so it overrides the legacy font vars. */
+:root {
+  --font-display: "Archivo", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  --font-display-stretch: 125%;
+
+  --type-title: clamp(56px, 5.3vw, 72px);
+  --type-hero: clamp(120px, 11vw, 160px);
+
+  /* Legacy aliases collapse onto the tokens above. */
+  --font-family-headline: var(--font-display);
+  --font-family-body: var(--font-body);
+  --hm-font-display: var(--font-display);
+  --hm-font-body: var(--font-body);
+  --story-heading-font: var(--font-display);
+}
+.tanga-deck h1, .tanga-deck h2, .tanga-deck h3 { font-stretch: var(--font-display-stretch); }
+.tanga-deck :is(kbd, code, samp, [data-numeric], .tanga-deck__facts strong) { font-family: var(--font-mono); font-stretch: 100%; }

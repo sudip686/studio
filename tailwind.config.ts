@@ -10,9 +10,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Space Grotesk', 'Inter', 'sans-serif'],
-        code: ['monospace'],
+        body: ['var(--font-body)'],
+        display: ['var(--font-display)'],
+        headline: ['var(--font-display)'],
+        mono: ['var(--font-mono)'],
+        code: ['var(--font-mono)'],
       },
       colors: {
         background: 'hsl(var(--background))',

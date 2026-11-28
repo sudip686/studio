@@ -13,7 +13,7 @@
 
 .tanga-cinema { position: absolute; inset: 0; z-index: 30; pointer-events: none; color: #e6e1d8; }
 .tanga-cinema__hero { position: absolute; right: var(--cinema-margin, 6vw); bottom: var(--cinema-bottom, 11vh); text-align: right; animation: tanga-cinema-in .9s ease both; }
-.tanga-cinema__number { margin: 0; font-family: "Archivo", "Space Grotesk", Inter, sans-serif; font-stretch: 125%; font-variation-settings: "wdth" 125; font-size: clamp(72px, 11vw, 160px); line-height: .9; font-weight: 600; letter-spacing: -.02em; }
+.tanga-cinema__number { margin: 0; font-family: var(--font-display); font-stretch: var(--font-display-stretch); font-size: var(--type-hero); line-height: .9; font-weight: 600; letter-spacing: -.02em; }
 .tanga-cinema__number small { margin-left: .15em; font-size: .35em; font-weight: 400; opacity: .7; }
 .tanga-cinema__caption, .tanga-cinema__tag { margin: .6em 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
 .tanga-cinema__tag { display: inline-block; padding: .3em .8em; border: 1px solid currentColor; border-radius: 2px; opacity: 1; }
@@ -44,8 +44,8 @@
   background: linear-gradient(90deg, rgba(11,13,16,.82), rgba(11,13,16,.55) 60%, transparent); }
 .tanga-deck.tanga-deck--cinema .tanga-deck__title h1 {
   max-width: none !important; margin: 0 !important; text-shadow: none !important; color: #e6e1d8 !important;
-  font-family: "Archivo", "Space Grotesk", Inter, sans-serif !important; font-stretch: 125%; font-variation-settings: "wdth" 125;
-  font-size: clamp(56px, 5.3vw, 72px) !important; font-weight: 600 !important; line-height: 1 !important; letter-spacing: -.01em !important;
+  font-family: var(--font-display) !important; font-stretch: var(--font-display-stretch);
+  font-size: var(--type-title) !important; font-weight: 600 !important; line-height: 1 !important; letter-spacing: -.01em !important;
 }
 .tanga-deck.tanga-deck--cinema .tanga-deck__title > span { color: rgba(230,225,216,.6) !important; margin-bottom: 10px; }
 

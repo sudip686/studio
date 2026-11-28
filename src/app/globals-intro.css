@@ -22,7 +22,7 @@
     radial-gradient(circle at 18% 58%, rgba(185, 149, 75, 0.12), transparent 28%),
     #060708;
   color: #fff;
-  font-family: "Poppins", "Montserrat", "Inter", Arial, sans-serif;
+  font-family: var(--font-body);
   opacity: 1;
   transition: opacity 620ms cubic-bezier(0.16, 1, 0.3, 1), visibility 620ms cubic-bezier(0.16, 1, 0.3, 1);
 }
