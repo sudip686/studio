@@ -1039,10 +1039,10 @@ function terrainOpacityForView(mode: GeologyMode, view: SurfaceCameraView, pitBl
     return 0.3;
   }
 
-  // In mine-plan shots focused on source grade cells, let the blocks read
-  // through a lightly translucent terrain surface like the Resource view.
-  // The site overview remains fully opaque and natural.
-  if (mode === 'mine_planning' && pitBlocksFocus) return 0.64;
+  // In mine-plan shots focused on source grade cells, match the Resource
+  // chapter's terrain transparency so the identical TGC bands read clearly
+  // through the surface. The site overview remains fully opaque and natural.
+  if (mode === 'mine_planning' && pitBlocksFocus) return 0.32;
 
   // Plan view: the ground is the subject again, so keep it solid.
   if (view === 'top') {
