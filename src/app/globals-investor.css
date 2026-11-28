@@ -991,7 +991,16 @@ body.tanga-body:has(.tanga-deck) { min-width:0; }
 .tanga-development-chain strong { display:block; font-size:12px; color:#e4dfd7; }
 .tanga-development-chain small { display:block; margin-top:4px; color:#acbec7; font-size:10px; line-height:1.45; }
 .tanga-logistics-distances { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:14px 0 4px; padding:10px; border:1px solid #90aeb433; border-radius:7px; background:linear-gradient(115deg,#183039bb,#101b23dd); }
+.tanga-logistics-route-focus { display:grid; grid-template-columns:1.25fr .85fr .75fr; gap:5px; margin:9px 0 0; }
+.tanga-logistics-route-focus button { min-width:0; min-height:38px; display:flex; align-items:center; justify-content:center; gap:6px; padding:5px 8px; border:1px solid #a4bbc333; border-radius:6px; color:#c0ccd0; background:#101b23b8; font-size:10px; font-weight:600; cursor:pointer; transition:background-color .16s ease,border-color .16s ease,color .16s ease; }
+.tanga-logistics-route-focus button:hover { border-color:#b98e6499; color:#f1e2d0; }
+.tanga-logistics-route-focus button[data-target="port"][aria-pressed="true"] { border-color:#75d9d1b8; color:#d5fff8; background:linear-gradient(120deg,#15565aaa,#172d35); box-shadow:inset 0 0 0 1px #75d9d122; }
+.tanga-logistics-route-focus button[data-target="power"][aria-pressed="true"] { border-color:#e8bd70b8; color:#ffe7bb; background:linear-gradient(120deg,#73531daa,#302a21); box-shadow:inset 0 0 0 1px #e8bd7022; }
+.tanga-logistics-route-focus button[data-target="rail"][aria-pressed="true"] { border-color:#c996ffb8; color:#f0ddff; background:linear-gradient(120deg,#59338aaa,#30263b); box-shadow:inset 0 0 0 1px #c996ff22; }
+.tanga-logistics-route-focus button:focus-visible { outline:2px solid #a3e6d6; outline-offset:2px; }
+.tanga-logistics-route-focus button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tanga-logistics-distances>div { min-width:0; display:grid; align-content:start; gap:4px; }
+.tanga-logistics-distances>div.is-route-only { grid-column:1/-1; }
 .tanga-logistics-distances>div>span { color:#91a8b2; font-size:8px; letter-spacing:.11em; line-height:1.35; }
 .tanga-logistics-distances strong { color:#f0d0ae; font-size:20px; line-height:1; font-weight:600; font-variant-numeric:tabular-nums; }
 .tanga-logistics-distances small { color:#c0ccd0; font-size:9px; line-height:1.35; }
@@ -3364,8 +3373,18 @@ body.tanga-body:has(.tanga-deck) { min-width:0; }
 
   .tanga-deck--present .tanga-story-panel--logistics .tanga-logistics-distances {
     gap: 6px;
-    margin: 8px 0 2px;
+    margin: 7px 0 2px;
     padding: 8px;
+  }
+
+  .tanga-deck--present .tanga-story-panel--logistics .tanga-logistics-route-focus {
+    margin-top: 6px;
+  }
+
+  .tanga-deck--present .tanga-story-panel--logistics .tanga-logistics-route-focus button {
+    min-height: 36px;
+    padding: 4px 6px;
+    font-size: 9px;
   }
 
   .tanga-deck--present .tanga-story-panel--logistics .tanga-logistics-distances strong {

@@ -1820,14 +1820,14 @@ function sceneCalloutsForMode(
     ];
   }
   if (mode === 'accessibility') {
-    const targetTone = routeTarget === 'power' ? '#41200e' : routeTarget === 'rail' ? '#41200e' : '#c7551b';
+    const targetTone = routeTarget === 'power' ? '#facc15' : routeTarget === 'rail' ? '#a855f7' : '#5eead4';
     // Two callouts — the route and the grid. (Dropped the redundant "Tanga
     // project" origin box; the project is obvious as the route's start.)
     return [
       // Anchored on the middle of the corridor rather than its destination.
       // The destination is where the port and rail pins already sit, so a
       // callout anchored there landed on top of both of them.
-      {id: 'route', label: `${routeProfile.distanceLabel} / ${routeProfile.durationLabel}`, detail: `${routeProfile.source === 'osrm' ? 'Road geometry' : 'Indicative route'} to ${routeProfile.targetLabel}`, boxX: 38, boxY: 43, tone: targetTone, anchor: wgs84Anchor(routeCorridorMidpoint(routeTarget), 420)},
+      {id: 'route', label: 'SELECTED ROUTE', detail: `${routeProfile.source === 'osrm' ? 'Mapped road network' : 'Indicative mapped path'} · ${routeProfile.targetLabel}`, boxX: 38, boxY: 43, tone: targetTone, anchor: wgs84Anchor(routeCorridorMidpoint(routeTarget), 420)},
       ...POWER_GRID_NODES.map((node, index) => ({id: `power-${node.id}`, label: node.shortName, detail: `${node.distanceKm.toFixed(1)} km direct · hydro / grid node`, boxX: 66, boxY: 38 + index * 22, tone: '#a89c94', anchor: wgs84Anchor(node)})),
     ];
   }
@@ -7301,12 +7301,21 @@ export default function TangaDeckWorkbench() {
         }}/>
       {!isExploreMode && !(activeMode === 'subsurface' && activeShotIndex < 3) && <TangaChapterStoryPanel
         chapter={activeMode as TangaChapterId}
-        portDistanceInfo={activeMode === 'accessibility' && routeTarget === 'port' ? {
-          projectStated: PROJECT_PORT_DISTANCE,
-          mappedRoute: routeProfile.distanceLabel,
-          mappedDuration: routeProfile.durationLabel,
-          mappedRouteSource: routeProfile.source,
+        routeTarget={routeTarget}
+        routeDistanceInfo={activeMode === 'accessibility' ? {
+          targetLabel:ROUTE_TARGETS[routeTarget].label,
+          projectStated:routeTarget==='port'?PROJECT_PORT_DISTANCE:undefined,
+          mappedRoute:routeProfile.distanceLabel,
+          mappedDuration:routeProfile.durationLabel,
+          mappedRouteSource:routeProfile.source,
+          loading:routeLoading,
         } : undefined}
+        onRouteTargetChange={activeMode==='accessibility'?target=>{
+          setIsAutoplay(false);
+          setIsExecutiveTour(false);
+          setRouteTarget(target);
+          setUtilitiesVisible(target==='power');
+        }:undefined}
         onResourceToolsMount={setResourceToolsMount}
         onShareView={copyCurrentView}
         utilitiesVisible={utilitiesVisible}
@@ -7590,7 +7599,7 @@ export default function TangaDeckWorkbench() {
           ))}
         </div>
 
-        <div className="tanga-deck__tool-row" aria-label="Route targets">
+        {(activeMode !== 'accessibility' || isExploreMode) && <div className="tanga-deck__tool-row" aria-label="Route targets">
           {([
             ['port', Ship, 'Route to Tanga Port'],
             ['power', Zap, 'Route to nearest power node'],
@@ -7602,12 +7611,12 @@ export default function TangaDeckWorkbench() {
               title={label}
               aria-label={label}
               className={classNames(routeTarget === target && activeMode === 'accessibility' && 'is-active')}
-              onClick={() => void activateMode('accessibility', {routeTarget: target})}
+              onClick={() => {setUtilitiesVisible(target==='power');void activateMode('accessibility', {routeTarget: target});}}
             >
               <Icon size={16} aria-hidden="true" />
             </button>
           ))}
-        </div>
+        </div>}
 
         <div className="tanga-deck__tool-row" aria-label="Geology controls">
           <button
