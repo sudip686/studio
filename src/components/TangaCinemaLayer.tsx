@@ -36,7 +36,7 @@ function CountUp({value}: {value: string}) {
   return <span className="tanga-countup"><i aria-hidden="true">{value}</i><b>{shown}</b></span>;
 }
 
-export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote}: {
+export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote, onBookend}: {
   mode: string;
   shot?: string;
   step: number;
@@ -47,6 +47,8 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
   /** Extra source-basis line under the hero caption (e.g. mapped road length). */
   heroNote?: string;
+  /** Final scene only: plays the closing flake bookend. */
+  onBookend?: () => void;
 }) {
   const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
@@ -79,6 +81,16 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     return () => window.removeEventListener('tanga:sound', sync);
   }, []);
   return <div className="tanga-cinema" data-mode={mode}>
+    {/* Terrain grade for the map engine: teal shadows, warm highlights (greens are desaturated in CSS). */}
+    <svg className="tanga-cinema__defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="tanga-terrain-grade" colorInterpolationFilters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.03 0.27 0.64 1"/>
+          <feFuncG type="table" tableValues="0.05 0.31 0.6 0.97"/>
+          <feFuncB type="table" tableValues="0.11 0.35 0.55 0.86"/>
+        </feComponentTransfer>
+      </filter>
+    </svg>
     <TangaChapterFx mode={mode} shot={shot}/>
     {hero && <div key={`${mode}/${shot ?? ''}`} ref={heroRef} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
       {hero.value && <p className="tanga-cinema__number"><span><CountUp value={hero.value}/></span>{hero.unit && <small>{hero.unit}</small>}</p>}
@@ -88,6 +100,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     </div>}
     <p className="tanga-cinema__hint" data-on={hintOn} aria-hidden="true">I inspect · ← → move · M sound</p>
     <div className="tanga-cinema__tools">
+      {onBookend && <button type="button" className="tanga-cinema__inspect" onClick={onBookend}>Closing ▸</button>}
       {layers && onLayerOpacity && <div className="tanga-cinema__transparency" data-open={transparencyOpen}>
         <button type="button" className="tanga-cinema__inspect" aria-expanded={transparencyOpen} onClick={() => setTransparencyOpen(open => !open)}>Transparency</button>
         {transparencyOpen && <div className="tanga-cinema__sliders" role="group" aria-label="Layer transparency">

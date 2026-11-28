@@ -181,3 +181,9 @@
 .tanga-skyline__label strong { display: block; font: 500 12px var(--font-mono); letter-spacing: .06em; }
 .tanga-skyline__label[data-tanga='true'] { color: var(--tanga-orange, #D96A2A); }
 .tanga-skyline__label[data-tanga='true'] span { opacity: 1; }
+
+/* Chapter 12: terrain grade on the map (teal shadows, warm highlights, greens -35%) and a glow on the act beacons. */
+.tanga-cinema__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.tanga-deck.tanga-deck--cinema[data-mode='comparison'] .tanga-deck__deck-stage canvas { filter: url(#tanga-terrain-grade) saturate(.65) contrast(1.05) brightness(1.18); }
+.tanga-fx--beacons figure { filter: drop-shadow(0 0 7px rgba(230,225,216,.55)) drop-shadow(0 0 24px rgba(230,225,216,.32)); }
+.tanga-fx--beacons span { background: rgba(230,225,216,.16); }
