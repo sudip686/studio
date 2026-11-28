@@ -16,7 +16,7 @@ const MINE_PLANT_FOCUSES=[
   ['thickening','Thickener & water'],['dewatering','Filter press & dryer'],['product','Product handling'],
 ] as const;
 
-export function TangaEvidenceDrawer({chapter, exploring, onExplore}: {chapter: TangaChapterId; exploring: boolean; onExplore: () => void}) {
+export function TangaEvidenceDrawer({chapter, exploring, onExplore, onCinema}: {chapter: TangaChapterId; exploring: boolean; onExplore: () => void; onCinema?: () => void}) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -29,9 +29,12 @@ export function TangaEvidenceDrawer({chapter, exploring, onExplore}: {chapter: T
   }, [open]);
 
   return <>
-    <button ref={triggerRef} className="tanga-evidence-trigger" type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-      <BookOpen size={15} aria-hidden="true"/> Evidence
-    </button>
+    <div className="tanga-evidence-actions">
+      {onCinema && <button className="tanga-cinema-return" type="button" onClick={onCinema} aria-keyshortcuts="I" title="Back to Cinema (I)">Cinema <kbd>I</kbd></button>}
+      <button ref={triggerRef} className="tanga-evidence-trigger" type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
+        <BookOpen size={15} aria-hidden="true"/> Evidence
+      </button>
+    </div>
     {open && <div className="tanga-evidence-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section className="tanga-evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="tanga-evidence-title" onKeyDown={event=>{
         event.stopPropagation();

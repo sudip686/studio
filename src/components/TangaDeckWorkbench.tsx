@@ -5692,6 +5692,19 @@ export default function TangaDeckWorkbench() {
   const handleManualPrev = useCallback(() => { setIsAutoplay(false); setIsExecutiveTour(false); handlePrevStory(); }, [handlePrevStory]);
   const handleManualNext = useCallback(() => { setIsAutoplay(false); setIsExecutiveTour(false); handleNextStory(); }, [handleNextStory]);
 
+  // Back to Cinema from any Inspect state, including chapter inspection (Explore). Leaving Explore reapplies the
+  // authored shot, exactly as the evidence drawer's "Return to story" does.
+  const returnToCinema = useCallback(() => {
+    setIsInspectMode(false);
+    if (isExploreMode) {
+      setExploreMode(false); setLayersOpen(false);
+      setIsAutoplay(false); setIsExecutiveTour(false);
+      applyStoryShot(activeMode, activeShotIndex);
+    }
+  }, [isExploreMode, applyStoryShot, activeMode, activeShotIndex]);
+  // The I shortcut: Cinema <-> Inspect, and out of chapter inspection.
+  const inspectShortcut = useCallback(() => { if (isExploreMode) returnToCinema(); else toggleInspectMode(); }, [isExploreMode, returnToCinema, toggleInspectMode]);
+
   const toggleFullscreen = useCallback(() => {
     if (typeof document === 'undefined') return;
     if (!document.fullscreenElement) {
@@ -5855,7 +5868,7 @@ export default function TangaDeckWorkbench() {
       }
 
       // Presenter modes
-      if (key === 'i' || key === 'I') { event.preventDefault(); toggleInspectMode(); return; }
+      if (key === 'i' || key === 'I') { event.preventDefault(); inspectShortcut(); return; }
       if (key === 'm' || key === 'M') { event.preventDefault(); toggleAmbientSound(); return; }
       if (key === 'f' || key === 'F') { event.preventDefault(); toggleFullscreen(); return; }
       if (key === 'b' || key === 'B' || key === '.') { event.preventDefault(); toggleBlackout(); return; }
@@ -5880,11 +5893,11 @@ export default function TangaDeckWorkbench() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, toggleInspectMode, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
+  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, inspectShortcut, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
 
   // Presenter remote (second window, same browser): commands in, chapter state out.
-  const remoteApiRef = useRef({next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: toggleInspectMode});
-  remoteApiRef.current = {next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: toggleInspectMode};
+  const remoteApiRef = useRef({next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: inspectShortcut});
+  remoteApiRef.current = {next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: inspectShortcut};
   const remoteChannelRef = useRef<BroadcastChannel | null>(null);
   const remoteStateRef = useRef<(() => void) | null>(null);
   remoteStateRef.current = () => remoteChannelRef.current?.postMessage({
@@ -7273,7 +7286,7 @@ export default function TangaDeckWorkbench() {
       </section>
 
       {!isExploreMode && !isCoverScene && ['topography','drillholes','subsurface','resource'].includes(activeMode) && <nav className="tanga-evidence-sequence" aria-label="Surface to resource evidence sequence">{[['topography','01 · Surface'],['drillholes','02 · Drill'],['subsurface','03 · Geology'],['resource','04 · Resource']].map(([mode,label]) => <button key={mode} type="button" aria-current={activeMode===mode?'step':undefined} onClick={()=>{setIsAutoplay(false);setIsExecutiveTour(false);goToStoryIndex(STORY_STEPS.findIndex(step=>step.mode===mode));}}>{label}</button>)}</nav>}
-      <TangaEvidenceDrawer key={activeMode} chapter={activeMode as TangaChapterId} exploring={isExploreMode} onExplore={() => {
+      <TangaEvidenceDrawer key={activeMode} chapter={activeMode as TangaChapterId} exploring={isExploreMode} onCinema={returnToCinema} onExplore={() => {
           const returningToStory = isExploreMode;
           setExploreMode(!isExploreMode); setLayersOpen(false);
           // Exploring is a presenter pause: the narrative must not advance
