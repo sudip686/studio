@@ -37,6 +37,7 @@ import TangaHexWipe from './TangaHexWipe';
 import {toggleAmbientSound} from '@/lib/deck/ambient-sound';
 import {REMOTE_CHANNEL, isRemoteCommand} from '@/lib/deck/remote-channel';
 import TangaFlakeFlight from './TangaFlakeFlight';
+import TangaPeerSkyline from './TangaPeerSkyline';
 import TangaGeologyMapStage, {type GeologyUnitSelection} from './TangaGeologyMapStage';
 import {DEVELOPMENT_SITE, type DevelopmentView} from '@/data/tanga-development';
 import {TANGA_STORY, EXECUTIVE_STORY_SECONDS} from '@/data/tanga-story';
@@ -6015,6 +6016,7 @@ export default function TangaDeckWorkbench() {
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
+      {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted}/>}
       {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity} heroNote={activeMode === 'accessibility' && routeTarget === 'port' ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}` : undefined}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>

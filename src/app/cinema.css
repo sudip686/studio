@@ -3,7 +3,7 @@
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
 ) { display: none !important; }
 
 .tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
@@ -171,3 +171,13 @@
 .tanga-countup b { position: absolute; right: 0; top: 0; font-weight: inherit; }
 .tanga-cinema__hero { width: max-content; max-width: none; }
 .tanga-cinema__number { white-space: nowrap; }
+
+/* Peer-field skyline (chapter 08). */
+.tanga-skyline { position: absolute; inset: 0; z-index: 6; overflow: hidden; background: var(--base, #0B0D10); }
+.tanga-skyline canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tanga-skyline__basis { position: absolute; left: var(--cinema-margin, 6vw); top: 20px; margin: 0; font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: .55; }
+.tanga-skyline__label { position: absolute; left: 0; top: 0; width: 112px; margin-left: 0; text-align: center; font: 400 10px/1.35 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink, #E6E1D8); pointer-events: none; will-change: transform; }
+.tanga-skyline__label span { display: block; opacity: .6; white-space: normal; }
+.tanga-skyline__label strong { display: block; font: 500 12px var(--font-mono); letter-spacing: .06em; }
+.tanga-skyline__label[data-tanga='true'] { color: var(--tanga-orange, #D96A2A); }
+.tanga-skyline__label[data-tanga='true'] span { opacity: 1; }
