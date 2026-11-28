@@ -1,5 +1,6 @@
 'use client';
 
+import {createPostStack, resolvePostQuality} from '@/lib/deck/post-stack';
 import {TGC_GRADE_BINS, ASSAY_INTERVAL_BINS} from '@/lib/deck/grade-legend';
 
 import {useEffect, useRef, useState} from 'react';
@@ -2979,6 +2980,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       disposeObject(scene);
       return;
     }
+    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower));
+    host.dataset.postStack = postStack ? 'high' : 'basic';
     const sceneMemoryDiagnostics = new URLSearchParams(window.location.search).get('scene-memory') === '1';
     let sceneGpuCaptured = false;
     if (sceneMemoryDiagnostics) {
@@ -5705,7 +5708,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       camera.aspect = w / h;
       if(mode==='metallurgy')camera.setViewOffset(w,h,Math.min(200,w*.16),0,w,h);
       camera.updateProjectionMatrix();
-      host.dataset.renderScale = sizePresentationRenderer(renderer, w, h, window.devicePixelRatio || 1, lowPower ? 1 : 1.25).toFixed(2);
+      const renderScale = sizePresentationRenderer(renderer, w, h, window.devicePixelRatio || 1, lowPower ? 1 : 1.25);
+      postStack?.setSize(w, h, renderScale);
+      host.dataset.renderScale = renderScale.toFixed(2);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(host);
@@ -6486,7 +6491,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         renderer.render(scene, camera);
         renderer.setScissorTest(false);
         for (const mesh of [...terrainMeshes,...terrainOccluders]) showConceptTerrain(mesh.geometry, conceptSurfaceVisible);
-      } else if (!wasContextLost) renderer.render(scene,camera);
+      } else if (!wasContextLost) { if (postStack) postStack.render(clock.getElapsedTime()); else renderer.render(scene,camera); }
       frame = requestAnimationFrame(animate);
     };
     animate();
@@ -6521,6 +6526,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         disposeObject(scene);
         key.shadow.map?.dispose();
         key.shadow.mapPass?.dispose();
+        postStack?.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
       }
