@@ -6106,6 +6106,7 @@ export default function TangaDeckWorkbench() {
           onGeologyLegendMount={setGeologyLegendMount}
           labelDensity={labelDensity}
           layerSettings={layerSettings}
+          onLayerOpacity={setLayerOpacity}
           pitGradeFocus={pitGradeFocus}
           terrainCompare={{enabled: surfaceConceptView, split: surfaceCompareSplit}}
           onTerrainCompareSplit={setSurfaceCompareSplit}

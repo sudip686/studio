@@ -237,3 +237,9 @@
    cluster scrolls in the space below it. Its wording is unchanged. */
 .tanga-deck[data-mode='mine_planning']:not(.tanga-deck--cinema) .tanga-deck__planning-note { top: 150px !important; bottom: auto !important; left: 24px !important; }
 .tanga-deck[data-mode='mine_planning']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { max-height: calc(100vh - 150px - 100px - 56px) !important; }
+
+/* Inspect: the Transparency control is a block in the cluster's flow, always visible (it is not inside the Camera menu). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-transparency { display: block !important; pointer-events: auto; padding: 8px 10px; border: 1px solid rgba(160, 188, 195, .3); border-radius: 7px; background: rgba(22, 36, 44, .92); color: #eaf3f5; box-sizing: border-box; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-transparency__toggle { width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; text-align: left; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders { position: static; min-width: 0; padding: 4px 0 0; gap: 6px; border: 0; background: none; display: grid; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders label { grid-template-columns: 68px minmax(0, 1fr) 36px; gap: 8px; font-size: 10px; }

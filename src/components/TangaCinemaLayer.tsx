@@ -1,11 +1,12 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {DECK_LAYERS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
+import type {DeckLayerId, DeckLayerSettings} from '@/lib/deck/layers';
 import {CINEMA_HERO} from '@/lib/deck/cinema-hero';
 import {cameraEase} from '@/lib/deck/presentation-motion';
 import {toggleAmbientSound, ambientSoundOn} from '@/lib/deck/ambient-sound';
 import TangaChapterFx from './TangaChapterFx';
+import TangaTransparency from './TangaTransparency';
 
 const COUNT_MS = 1400;
 const HINT_DELAY_MS = 1000;
@@ -92,7 +93,6 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     return () => { window.cancelAnimationFrame(frame); window.removeEventListener('resize', onResize); };
   }, [mode, shot, hero?.value, hero?.caption, heroNote]);
   const [hintOn, setHintOn] = useState(false);
-  const [transparencyOpen, setTransparencyOpen] = useState(false);
   useEffect(() => {
     if (hintedChapters.has(mode)) return;
     hintedChapters.add(mode);
@@ -126,16 +126,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     <p className="tanga-cinema__hint" data-on={hintOn} aria-hidden="true">I inspect · ← → move · M sound</p>
     <div className="tanga-cinema__tools">
       {onBookend && <button type="button" className="tanga-cinema__inspect" onClick={onBookend}>Closing ▸</button>}
-      {layers && onLayerOpacity && <div className="tanga-cinema__transparency" data-open={transparencyOpen}>
-        <button type="button" className="tanga-cinema__inspect" aria-expanded={transparencyOpen} onClick={() => setTransparencyOpen(open => !open)}>Transparency</button>
-        {transparencyOpen && <div className="tanga-cinema__sliders" role="group" aria-label="Layer transparency">
-          {DECK_LAYERS.map(layer => <label key={layer.id}>
-            <span>{layer.label}</span>
-            <input type="range" min={0} max={100} value={Math.round(layers[layer.id].opacity * 100)} onChange={event => onLayerOpacity(layer.id, Number(event.target.value) / 100)} aria-label={`${layer.label} opacity`}/>
-            <em>{Math.round(layers[layer.id].opacity * 100)}%</em>
-          </label>)}
-        </div>}
-      </div>}
+      {layers && onLayerOpacity && <TangaTransparency layers={layers} onOpacity={onLayerOpacity} variant="cinema"/>}
       <button type="button" className="tanga-cinema__inspect" aria-pressed={sound} onClick={toggleAmbientSound} aria-keyshortcuts="M">Sound <kbd>M</kbd></button>
       <button type="button" className="tanga-cinema__inspect" onClick={onInspect} aria-keyshortcuts="I">Inspect <kbd>I</kbd></button>
     </div>

@@ -40,6 +40,7 @@ import {
   type Intercept,
 } from '@/lib/assay/intercepts';
 import {DEFAULT_LAYER_SETTINGS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
+import TangaTransparency from './TangaTransparency';
 import {placeLabels, type LabelCandidate, type Rect} from '@/lib/labels/declutter';
 
 // Keep the detailed factory model and downstream end-use scenes out of the
@@ -321,6 +322,8 @@ type TangaThreeGeologySceneProps = {
    */
   labelDensity?: LabelDensity;
   layerSettings?: DeckLayerSettings;
+  /** Drives the Transparency control in the Inspect controller column. */
+  onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
   pitGradeFocus?: string | null;
   terrainCompare?: {enabled: boolean; split: number};
   onTerrainCompareSplit?: (split: number) => void;
@@ -2361,6 +2364,7 @@ export default function TangaThreeGeologyScene({
   onLoadState,
   labelDensity = 'key',
   layerSettings = DEFAULT_LAYER_SETTINGS,
+  onLayerOpacity,
   pitGradeFocus = null,
   terrainCompare = {enabled: false, split: 50},
   onTerrainCompareSplit,
@@ -6927,7 +6931,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           <span aria-hidden="true">▦</span><strong>UTM 37S</strong><span>1 km grid</span><small>Approximate map registration</small>
         </div>}
         <details ref={cameraMenuRef} className="tanga-camera-menu" onKeyDown={event=>event.stopPropagation()}>
-          <summary>{mode === 'topography' ? 'Camera' : 'Camera &amp; surface'}</summary>
+          <summary>{mode === 'topography' ? 'Camera' : 'Camera & surface'}</summary>
           {mode !== 'topography' && surfaceControl}
         <div className="tanga-three__camera-tools" role="group" aria-label="3D camera controls">
           <button type="button" disabled={!sceneReady} onClick={() => {
@@ -6954,6 +6958,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           {!inspectionMode && ['topography','subsurface','mine_planning'].includes(mode) && <button className="tanga-three__inspect-toggle" type="button" aria-label={mode==='subsurface'?(inspectionOpen?'Close inspection tools':'Inspection tools'):undefined} title={mode==='subsurface'?'Geology inspection tools':undefined} aria-expanded={inspectionOpen} onClick={() => setInspectionOpen(open => !open)}>{mode==='subsurface'?(inspectionOpen?'Close tools':'Inspect'):(inspectionOpen ? 'Close inspection tools' : mode==='mine_planning' ? 'Mine sequence & tools' : 'Inspection tools')}</button>}
         </div>
         </details>
+        {onLayerOpacity && mode !== 'metallurgy' && <TangaTransparency layers={layerSettings} onOpacity={onLayerOpacity} variant="inspect"/>}
         {mode==='drillholes' && <div className="tanga-drill-journey-primary">
           <button type="button" disabled={!sceneReady || !journeyHole} onClick={() => {
             window.dispatchEvent(new Event('tanga:manual-exploration'));
