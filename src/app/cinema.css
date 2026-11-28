@@ -3,7 +3,7 @@
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+  .tanga-cinema, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
 ) { display: none !important; }
 
 .tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
@@ -138,3 +138,22 @@
 .tanga-deck.tanga-deck--cinema .tanga-three > .tanga-process-exhibit { display: block !important; position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; padding: 0 !important; margin: 0 !important; transform: none !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: hidden; }
 .tanga-deck.tanga-deck--cinema .tanga-process-exhibit :is(.tanga-factory-header, .tanga-process-stage-strip, .tanga-factory-footer, .tanga-factory-inspector, .tanga-process-caption) { display: none !important; }
 .tanga-deck.tanga-deck--cinema .tanga-process-exhibit :is(.tanga-factory-body, .tanga-process-scene, .tanga-process-canvas) { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }
+
+/* Static previews cover a scene that is still loading; keep them, minus their caption. */
+.tanga-deck.tanga-deck--cinema :is(.tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback) figcaption { display: none !important; }
+
+/* Controls hint: bottom-centre, between the title block and the scrubber. */
+.tanga-cinema__hint { position: absolute; left: 50%; bottom: calc(var(--cinema-bottom, 11vh) - 24px); margin: 0; transform: translateX(-50%); white-space: nowrap; font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink, #E6E1D8); opacity: 0; transition: opacity .6s ease; }
+.tanga-cinema__hint[data-on='true'] { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .tanga-cinema__hint { transition: none; } }
+
+/* Transparency controls (3D chapters). */
+.tanga-cinema__transparency { position: relative; pointer-events: none; }
+.tanga-cinema__sliders { position: absolute; right: 0; top: calc(100% + 8px); display: grid; gap: 8px; min-width: 250px; padding: 12px 14px; pointer-events: auto; background: rgba(11,13,16,.88); border: 1px solid rgba(230,225,216,.22); }
+.tanga-cinema__sliders label { display: grid; grid-template-columns: 70px 1fr 38px; align-items: center; gap: 10px; font: 400 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.tanga-cinema__sliders em { font-style: normal; text-align: right; opacity: .7; }
+.tanga-cinema__sliders input[type='range'] { width: 100%; accent-color: #E6E1D8; }
+
+/* Subsurface (host rock): soft falloff around the terrain slab instead of a hard cut to black. */
+.tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface { background: radial-gradient(ellipse 80% 70% at 52% 44%, #1b2025 0%, var(--base, #0B0D10) 72%) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface .tanga-three__canvas { background: transparent !important; -webkit-mask-image: radial-gradient(ellipse 66% 62% at 52% 44%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 66% 62% at 52% 44%, #000 52%, transparent 100%); }

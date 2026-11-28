@@ -7,6 +7,8 @@ import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 export type PostQuality = 'off' | 'low' | 'high';
 
+export type PostLook = {exposure?: number; bloomStrength?: number; bloomThreshold?: number};
+
 /** `?post=off|low|high` overrides the automatic choice (used for perf checks). */
 export function resolvePostQuality(lowPower: boolean): PostQuality {
   const forced = new URLSearchParams(window.location.search).get('post');
@@ -70,17 +72,22 @@ export type PostStack = {
 
 /** Shared Three post stack: ACES tonemap, thresholded bloom, grade, vignette, grain. */
 export function createPostStack(
-  renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, quality: PostQuality,
+  renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, quality: PostQuality, look: PostLook = {},
 ): PostStack | null {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
+  // Keep the chapter's authored exposure (render-foundation); the look scales it.
+  renderer.toneMappingExposure *= look.exposure ?? 1;
   if (quality === 'off' || quality === 'low') return null; // low: ACES only, no extra render targets
   const size = renderer.getSize(new THREE.Vector2());
-  const composer = new EffectComposer(renderer);
+  // Half-float targets need a renderable float extension; without it the composer outputs black.
+  const gl = renderer.getContext();
+  const halfFloatOk = renderer.capabilities.isWebGL2 && !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
+  const target = halfFloatOk ? undefined : new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.UnsignedByteType});
+  const composer = new EffectComposer(renderer, target);
   const governor = createPostGovernor();
   composer.addPass(new RenderPass(scene, camera));
   // Threshold keeps bloom on emissive/specular highlights only (selective by luminance).
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.6, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), look.bloomStrength ?? 0.35, 0.6, look.bloomThreshold ?? 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);

@@ -1,12 +1,17 @@
 'use client';
 
 import {useEffect, useState} from 'react';
+import {DECK_LAYERS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
 import {CINEMA_HERO} from '@/lib/deck/cinema-hero';
 import {cameraEase} from '@/lib/deck/presentation-motion';
 import {toggleAmbientSound, ambientSoundOn} from '@/lib/deck/ambient-sound';
 import TangaChapterFx from './TangaChapterFx';
 
 const COUNT_MS = 1400;
+const HINT_DELAY_MS = 1000;
+const HINT_END_MS = 4000;
+// Chapters whose controls hint has already played this session (survives Cinema/Inspect remounts).
+const hintedChapters = new Set<string>();
 
 /** Counts a numeric hero value up from zero; non-numeric values render as-is. */
 function CountUp({value}: {value: string}) {
@@ -30,16 +35,28 @@ function CountUp({value}: {value: string}) {
   return <>{shown}</>;
 }
 
-export default function TangaCinemaLayer({mode, shot, step, total, onInspect}: {
+export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity}: {
   mode: string;
   shot?: string;
   step: number;
   total: number;
   onInspect: () => void;
+  /** Present only on 3D chapters: enables the transparency controls. */
+  layers?: DeckLayerSettings;
+  onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
 }) {
   const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
   const [sound, setSound] = useState(ambientSoundOn);
+  const [hintOn, setHintOn] = useState(false);
+  const [transparencyOpen, setTransparencyOpen] = useState(false);
+  useEffect(() => {
+    if (hintedChapters.has(mode)) return;
+    hintedChapters.add(mode);
+    const show = window.setTimeout(() => setHintOn(true), HINT_DELAY_MS);
+    const hide = window.setTimeout(() => setHintOn(false), HINT_END_MS);
+    return () => { window.clearTimeout(show); window.clearTimeout(hide); setHintOn(false); };
+  }, [mode]);
   useEffect(() => {
     const sync = () => setSound(ambientSoundOn());
     window.addEventListener('tanga:sound', sync);
@@ -52,7 +69,18 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect}: {
       {hero.caption && <p className="tanga-cinema__caption">{hero.caption}</p>}
       {hero.tag && <p className="tanga-cinema__tag" data-tag={hero.tag}>{hero.tag}</p>}
     </div>}
+    <p className="tanga-cinema__hint" data-on={hintOn} aria-hidden="true">I inspect · ← → move · M sound</p>
     <div className="tanga-cinema__tools">
+      {layers && onLayerOpacity && <div className="tanga-cinema__transparency" data-open={transparencyOpen}>
+        <button type="button" className="tanga-cinema__inspect" aria-expanded={transparencyOpen} onClick={() => setTransparencyOpen(open => !open)}>Transparency</button>
+        {transparencyOpen && <div className="tanga-cinema__sliders" role="group" aria-label="Layer transparency">
+          {DECK_LAYERS.map(layer => <label key={layer.id}>
+            <span>{layer.label}</span>
+            <input type="range" min={0} max={100} value={Math.round(layers[layer.id].opacity * 100)} onChange={event => onLayerOpacity(layer.id, Number(event.target.value) / 100)} aria-label={`${layer.label} opacity`}/>
+            <em>{Math.round(layers[layer.id].opacity * 100)}%</em>
+          </label>)}
+        </div>}
+      </div>}
       <button type="button" className="tanga-cinema__inspect" aria-pressed={sound} onClick={toggleAmbientSound} aria-keyshortcuts="M">Sound <kbd>M</kbd></button>
       <button type="button" className="tanga-cinema__inspect" onClick={onInspect} aria-keyshortcuts="I">Inspect <kbd>I</kbd></button>
     </div>

@@ -6015,7 +6015,7 @@ export default function TangaDeckWorkbench() {
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
-      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode}/>}
+      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>
@@ -6095,6 +6095,7 @@ export default function TangaDeckWorkbench() {
           terrainCompare={{enabled: surfaceConceptView, split: surfaceCompareSplit}}
           onTerrainCompareSplit={setSurfaceCompareSplit}
           inspectionMode={isExploreMode}
+          cinematic={isCinemaMode}
           onInspectEvidence={()=>{setIsAutoplay(false);setIsExecutiveTour(false);}}
           onSiteFacilities={setAvailableMineFacilities}
           onAssayFacts={setAssayFacts}
@@ -6103,7 +6104,7 @@ export default function TangaDeckWorkbench() {
         />
       )}
 
-      {threeVisible && !(activeMode === 'drillholes' && threeLoadReport.terrain === 'ready') && (threeLoadReport.scene === 'loading' || threeLoadReport.scene === 'error') && STATIC_SCENE_FALLBACKS[activeMode] && (
+      {threeVisible && !(activeMode === 'drillholes' && threeLoadReport.terrain === 'ready' && !isCinemaMode) && (threeLoadReport.scene === 'loading' || threeLoadReport.scene === 'error') && STATIC_SCENE_FALLBACKS[activeMode] && (
         <figure className={`tanga-deck__static-scene-fallback${threeLoadReport.scene === 'loading' ? ' is-loading' : ''}`} aria-label={`${MODE_LABELS[activeMode]} static scene preview`} aria-live="polite">
           <img src={STATIC_SCENE_FALLBACKS[activeMode]!.src} alt={STATIC_SCENE_FALLBACKS[activeMode]!.alt} />
           <figcaption>

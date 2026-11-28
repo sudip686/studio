@@ -325,6 +325,8 @@ type TangaThreeGeologySceneProps = {
   terrainCompare?: {enabled: boolean; split: number};
   onTerrainCompareSplit?: (split: number) => void;
   inspectionMode?: boolean;
+  /** Cinema presentation: raking oblique framing for the mapped-surface stage. */
+  cinematic?: boolean;
   onInspectEvidence?: () => void;
   onRetry?: () => void;
   selectedGeologyUnit?: string | null;
@@ -1109,6 +1111,12 @@ function makeCameraShot(
     flySeconds: Math.min(4, Math.max(2.5, options.flySeconds)),
   };
 }
+
+// Cinema mapped-surface frame, tuned by measuring the lit slab at 1366x768: ~0.3 fills the frame with
+// the terrain slab (it runs off the bottom edge, where the mask and title scrim fall off) and the
+// screen-up shift keeps the lower-left title zone dimmer than the slab.
+const CINEMATIC_RELIEF_FRAME = 0.3;
+const CINEMATIC_RELIEF_SHIFT = 0.13;
 
 function cameraShotForMode(mode: GeologyMode, lowCamera: boolean): CameraShot {
   if (mode === 'topography') {
@@ -2355,6 +2363,7 @@ export default function TangaThreeGeologyScene({
   terrainCompare = {enabled: false, split: 50},
   onTerrainCompareSplit,
   inspectionMode = false,
+  cinematic = false,
   onRetry,
   selectedGeologyUnit = null,
   hiddenGeologyUnits = [],
@@ -2608,6 +2617,8 @@ export default function TangaThreeGeologyScene({
   const layerSettingsRef = useRef<DeckLayerSettings>(layerSettings);
   const terrainCompareRef = useRef(terrainCompare);
   terrainCompareRef.current = terrainCompare;
+  const cinematicRef = useRef(cinematic);
+  cinematicRef.current = cinematic;
   const stageRef = useRef<THREE.Object3D | null>(null);
   useEffect(() => {
     layerSettingsRef.current = layerSettings;
@@ -2973,8 +2984,6 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       disposeObject(scene);
       return;
     }
-    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower));
-    host.dataset.postStack = postStack ? 'high' : 'basic';
     const sceneMemoryDiagnostics = new URLSearchParams(window.location.search).get('scene-memory') === '1';
     let sceneGpuCaptured = false;
     if (sceneMemoryDiagnostics) {
@@ -3045,6 +3054,10 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
     configurePresentationRenderer(renderer, mode);
+    // After the chapter renderer defaults, so the post stack's tone mapping and exposure win.
+    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower), mode === 'drillholes' ? {exposure: 1.25, bloomStrength: 0.7, bloomThreshold: 0.55} : {});
+    host.dataset.postStack = postStack ? 'high' : 'basic';
+    host.dataset.postExposure = String(renderer.toneMappingExposure);
     host.dataset.depthBuffer = 'adaptive-perspective';
     host.dataset.depthNear = camera.near.toFixed(1);
     renderer.shadowMap.enabled = mode === 'mine_planning';
@@ -3220,7 +3233,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         return;
       }
 
-      if (command.action === 'geologyPlan' && mode === 'subsurface') {
+      if (command.action === 'geologyPlan' && mode === 'subsurface' && !cinematicRef.current) {
         geologyPlan = true; geologyOblique = false; geologyDepthBlend=0; scene.fog = null;
         setMappedSurfaceStage(true);
         // Reveal each source-map class in place over the terrain. This is a
@@ -3252,7 +3265,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         setStatus('Digitized rock polygons on terrain · north-up · approximate source-grid registration');
         return;
       }
-      if (command.action === 'geologyTilt' && mode === 'subsurface') {
+      if ((command.action === 'geologyTilt' || (command.action === 'geologyPlan' && cinematicRef.current)) && mode === 'subsurface') {
+        const rakingFromPlan = command.action === 'geologyPlan';
+        const cinematicFrame = cinematicRef.current;
         // The orthographic plan and perspective overhead view have matching
         // spans. Tilt the mapped surface before showing a separate model.
         leaveGeologyPlan(true);
@@ -3264,7 +3279,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // Keep the complete map footprint in view as it tilts. The old relief
         // shot used the underground model's tighter bounds, cropping the map
         // and making the terrain read like a texture sheet.
-        const reliefPitch = THREE.MathUtils.degToRad(camera.aspect < .85 ? 25 : 50);
+        const reliefPitch = THREE.MathUtils.degToRad(camera.aspect < .85 ? 25 : cinematicFrame ? (rakingFromPlan ? 28 : 40) : 50);
         const reliefFov = THREE.MathUtils.degToRad(camera.fov);
         const mappedSpan = Math.max(geologyPlanExtent.z, geologyPlanExtent.x / Math.max(.5, camera.aspect));
         // Preserve the full map on desktop while keeping the terrain plate clear
@@ -3272,12 +3287,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // overlap less at wider screens, so retain the tighter existing frame
         // on narrow layouts until the separate device pass.
         const desktopReliefFrame = camera.aspect > 1.3;
-        const reliefDistance = mappedSpan / (2 * Math.tan(reliefFov / 2)) * (desktopReliefFrame ? 1.71 : 1.45);
+        const reliefDistance = mappedSpan / (2 * Math.tan(reliefFov / 2)) * (desktopReliefFrame ? (cinematicFrame ? CINEMATIC_RELIEF_FRAME : 1.71) : 1.45);
         const reliefDirection = cameraShot.to.clone().sub(cameraShot.target);
         reliefDirection.y = 0;
         if (reliefDirection.lengthSq() < 1) reliefDirection.set(.7, 0, .85);
         reliefDirection.normalize();
-        const reliefAnchor = mappedReliefAnchor ?? geologyPlanTarget;
+        // Cinema aims at the terrain surface itself; the mapped bounds' centre can sit well below it.
+        const reliefAnchor = cinematicFrame ? new THREE.Vector3(geologyPlanTarget.x, DEFAULT_CAMERA_TARGET.y, geologyPlanTarget.z) : (mappedReliefAnchor ?? geologyPlanTarget);
         const reliefPosition = reliefAnchor.clone()
           .addScaledVector(reliefDirection, reliefDistance * Math.cos(reliefPitch))
           .add(new THREE.Vector3(0, reliefDistance * Math.sin(reliefPitch), 0));
@@ -3287,7 +3303,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           const reliefForward = reliefTarget.clone().sub(reliefPosition).normalize();
           const reliefRight = reliefForward.clone().cross(camera.up).normalize();
           const reliefScreenUp = reliefRight.clone().cross(reliefForward).normalize();
-          safeAreaShift = reliefDistance * .035;
+          safeAreaShift = reliefDistance * (cinematicFrame ? CINEMATIC_RELIEF_SHIFT : .035);
           reliefPosition.addScaledVector(reliefScreenUp, -safeAreaShift);
           reliefTarget.addScaledVector(reliefScreenUp, -safeAreaShift);
         }
