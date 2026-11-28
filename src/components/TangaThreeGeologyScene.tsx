@@ -2313,6 +2313,7 @@ export type WebGlRecoveryView = {
   position: [number, number, number];
   target: [number, number, number];
   up?: [number, number, number];
+  surfaceOpacity?: number | null;
   sitePlanView?: boolean;
   pitBlockFocus?: 0 | 1 | null;
   miningBeat?: number;
@@ -2433,7 +2434,7 @@ export default function TangaThreeGeologyScene({
   const spotlightRef=useRef('');spotlightRef.current=spotlight;
   const [journeyHoles,setJourneyHoles]=useState<string[]>([]),[journeyHole,setJourneyHole]=useState(''),[journeyReadout,setJourneyReadout]=useState('');
   const resetSurfaceRef=useRef<(()=>void)|null>(null);
-  const [surfaceOpacity, setSurfaceOpacity] = useState<number|null>(null);
+  const [surfaceOpacity, setSurfaceOpacity] = useState<number|null>(()=>parentRecoveryView?.mode===mode&&'surfaceOpacity'in parentRecoveryView?parentRecoveryView.surfaceOpacity??null:null);
   const [authoredSurfaceOpacity,setAuthoredSurfaceOpacity]=useState(1);
   useEffect(()=>{if(surfaceOpacity===null)resetSurfaceRef.current?.();},[surfaceOpacity]);
   const surfaceOpacityRef=useRef<number|null>(null);surfaceOpacityRef.current=surfaceOpacity;
@@ -2939,6 +2940,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             position: candidate.position,
             target: candidate.target,
             ...(validVector(candidate.up)?{up:candidate.up}:{}),
+            ...('surfaceOpacity' in candidate&&(candidate.surfaceOpacity===null||(typeof candidate.surfaceOpacity==='number'&&Number.isFinite(candidate.surfaceOpacity)&&candidate.surfaceOpacity>=0&&candidate.surfaceOpacity<=1))?{surfaceOpacity:candidate.surfaceOpacity}:{}),
             ...(typeof candidate.sitePlanView==='boolean'?{sitePlanView:candidate.sitePlanView}:{}),
             ...(mode === 'mine_planning' && (candidate.pitBlockFocus === 0 || candidate.pitBlockFocus === 1 || candidate.pitBlockFocus === null)
               ? {pitBlockFocus: candidate.pitBlockFocus} : {}),
@@ -2951,6 +2953,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       }
       if (stored) sessionStorage.removeItem(recoveryViewKey);
     } catch { /* Session storage is optional; retain the authored camera. */ }
+    if(recoveryView&&'surfaceOpacity'in recoveryView)setSurfaceOpacity(recoveryView.surfaceOpacity??null);
     const camera = new THREE.PerspectiveCamera(42, host.clientWidth / host.clientHeight, 0.1, mode === 'subsurface' ? 65000 : 26000);
     camera.fov = recoveryView?.fov ?? cameraShot.fov;
     if(recoveryView?.up)camera.up.fromArray(recoveryView.up);
@@ -3010,6 +3013,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         position: camera.position.toArray() as [number, number, number],
         target: controlsRef.current?.target.toArray() as [number, number, number] ?? DEFAULT_CAMERA_TARGET.toArray() as [number, number, number],
         up: camera.up.toArray() as [number, number, number],
+        surfaceOpacity: surfaceOpacityRef.current,
         sitePlanView,
         ...(mode === 'mine_planning' ? {
           pitBlockFocus: activePitBlockFocusRef.current,
