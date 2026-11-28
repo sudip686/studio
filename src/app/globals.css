@@ -11970,15 +11970,16 @@ body:has(.tanga-deck__notes) .tanga-deck__geo-overlay {
   margin: 0 auto !important;
 }
 
-/* Constrain hero title so it can't reach the center pager */
-.tanga-deck__title {
+/* Constrain hero title so it can't reach the center pager.
+   Cinema mode has no pager; it positions the title in cinema.css. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-deck__title {
   max-width: min(460px, 40vw) !important;
   padding-right: 24px !important;
 }
 
 
 /* v4: raise hero title so it sits ABOVE the pager band */
-.tanga-deck__title {
+.tanga-deck:not(.tanga-deck--cinema) .tanga-deck__title {
   bottom: max(210px, 22vh) !important;
 }
 
