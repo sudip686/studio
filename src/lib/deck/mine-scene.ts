@@ -726,7 +726,10 @@ export function restorePitTerrain(geometry:THREE.BufferGeometry){
 /** Interpolate the source bench levels across cell edges and preserve the RF1 mask. */
 export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:number,z:number)=>number){
   const positions:number[]=[],colors:number[]=[],indices:number[]=[];
-  const tread=new THREE.Color(0xb49a79),batter=new THREE.Color(0x80664e),shade=new THREE.Color();
+  // Open-pit read: pale working treads, darker batter faces, a bright crest line where each face meets the tread above,
+  // a shadowed toe, and darkening with depth. Colour only: the registered RF1 elevations are untouched.
+  const tread=new THREE.Color(0xc4aa84),batter=new THREE.Color(0x6c5440),crest=new THREE.Color(0xe3d2b0),toe=new THREE.Color(0x45362a),shade=new THREE.Color();
+  const PIT_AO_DEPTH_M=70;
   const subdivisions=4;
   const vertices=new Map<number,number>();
   const active=(i:number,j:number)=>Boolean(surface.mask[i]?.[j])&&Number.isFinite(surface.pitElevation[i]?.[j]);
@@ -771,7 +774,15 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     const transition=THREE.MathUtils.smoothstep(fraction,.26,.74);
     const elevation=(step+transition)*benchInterval+(total?offset/total:0);
     const y=onRim?ground:Math.min(elevation,ground);
-    shade.copy(tread).lerp(batter,transition*(1-transition)*3);
+    // Fraction .26-.74 is the batter: its upper edge (.74) is the crest of the bench above, its lower edge (.26) the toe.
+    const wall=Math.min(1,transition*(1-transition)*4);
+    shade.copy(tread).lerp(batter,wall);
+    shade.lerp(crest,THREE.MathUtils.smoothstep(fraction,.6,.74)*(1-THREE.MathUtils.smoothstep(fraction,.74,.84))*.85);
+    shade.lerp(toe,(1-THREE.MathUtils.smoothstep(fraction,.26,.4))*THREE.MathUtils.smoothstep(fraction,.16,.26)*.7);
+    // Fixed rock striation along the faces, then ambient darkening toward the pit floor (depth below the displayed ground).
+    const rock=1+Math.sin(x*.19+z*.07)*Math.sin(z*.23-x*.05)*.05*wall;
+    const depthDarkening=1-Math.min(1,Math.max(0,ground-y)/PIT_AO_DEPTH_M)*.38;
+    shade.multiplyScalar(rock*depthDarkening);
     const index=positions.length/3;
     positions.push(x,y,z);
     colors.push(shade.r,shade.g,shade.b);
