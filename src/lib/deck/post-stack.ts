@@ -40,6 +40,28 @@ const GradeShader = {
     }`,
 };
 
+// Adaptive level: 2 = full, 1 = no bloom, 0 = bypass composer. Steps down when
+// the smoothed frame time stays over budget; never steps back up in a session.
+const SLOW_FRAME_MS = 24;
+const SLOW_FRAMES_TO_DEGRADE = 90;
+
+export function createPostGovernor() {
+  let level = 2;
+  let last = 0;
+  let slow = 0;
+  return {
+    level(now: number) {
+      const dt = last ? now - last : 0;
+      last = now;
+      if (dt > 0 && dt < 500) {
+        slow = dt > SLOW_FRAME_MS ? slow + 1 : Math.max(0, slow - 2);
+        if (slow >= SLOW_FRAMES_TO_DEGRADE && level > 0) { level -= 1; slow = 0; }
+      }
+      return level;
+    },
+  };
+}
+
 export type PostStack = {
   render: (elapsed: number) => void;
   setSize: (width: number, height: number, pixelRatio: number) => void;
@@ -55,14 +77,22 @@ export function createPostStack(
   if (quality === 'off' || quality === 'low') return null; // low: ACES only, no extra render targets
   const size = renderer.getSize(new THREE.Vector2());
   const composer = new EffectComposer(renderer);
+  const governor = createPostGovernor();
   composer.addPass(new RenderPass(scene, camera));
   // Threshold keeps bloom on emissive/specular highlights only (selective by luminance).
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.6, 0.9));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.6, 0.9);
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
   return {
-    render: elapsed => { grade.uniforms.time.value = elapsed; composer.render(); },
+    render: elapsed => {
+      const level = governor.level(performance.now());
+      bloom.enabled = level >= 2;
+      if (level === 0) { renderer.render(scene, camera); return; } // slow GPU: plain ACES render
+      grade.uniforms.time.value = elapsed;
+      composer.render();
+    },
     setSize: (width, height, pixelRatio) => { composer.setPixelRatio(pixelRatio); composer.setSize(width, height); },
     dispose: () => composer.dispose(),
   };

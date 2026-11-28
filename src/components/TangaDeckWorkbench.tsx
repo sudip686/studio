@@ -34,6 +34,8 @@ import TangaCinematicChrome from './TangaCinematicChrome';
 import TangaCinemaLayer from './TangaCinemaLayer';
 import TangaScrubber from './TangaScrubber';
 import TangaHexWipe from './TangaHexWipe';
+import {toggleAmbientSound} from '@/lib/deck/ambient-sound';
+import {REMOTE_CHANNEL, isRemoteCommand} from '@/lib/deck/remote-channel';
 import TangaFlakeFlight from './TangaFlakeFlight';
 import TangaGeologyMapStage, {type GeologyUnitSelection} from './TangaGeologyMapStage';
 import {DEVELOPMENT_SITE, type DevelopmentView} from '@/data/tanga-development';
@@ -5849,6 +5851,7 @@ export default function TangaDeckWorkbench() {
 
       // Presenter modes
       if (key === 'i' || key === 'I') { event.preventDefault(); toggleInspectMode(); return; }
+      if (key === 'm' || key === 'M') { event.preventDefault(); toggleAmbientSound(); return; }
       if (key === 'f' || key === 'F') { event.preventDefault(); toggleFullscreen(); return; }
       if (key === 'b' || key === 'B' || key === '.') { event.preventDefault(); toggleBlackout(); return; }
       if (key === 's' || key === 'S') { event.preventDefault(); toggleNotes(); return; }
@@ -5873,6 +5876,32 @@ export default function TangaDeckWorkbench() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, toggleInspectMode, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
+
+  // Presenter remote (second window, same browser): commands in, chapter state out.
+  const remoteApiRef = useRef({next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: toggleInspectMode});
+  remoteApiRef.current = {next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: toggleInspectMode};
+  const remoteChannelRef = useRef<BroadcastChannel | null>(null);
+  const remoteStateRef = useRef<(() => void) | null>(null);
+  remoteStateRef.current = () => remoteChannelRef.current?.postMessage({
+    type: 'state', index: activeStoryIndex, total: STORY_STEPS.length,
+    label: STORY_STEPS[activeStoryIndex]?.label ?? '', act: STORY_ACTS[actIndexForMode(activeMode)]?.numeral ?? '',
+  });
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(REMOTE_CHANNEL);
+    remoteChannelRef.current = channel;
+    channel.onmessage = event => {
+      if (!isRemoteCommand(event.data)) return;
+      const command = event.data;
+      if (command.type === 'next') remoteApiRef.current.next();
+      else if (command.type === 'prev') remoteApiRef.current.prev();
+      else if (command.type === 'goto') remoteApiRef.current.goto(Math.max(0, Math.min(STORY_STEPS.length - 1, command.index)));
+      else if (command.type === 'inspect') remoteApiRef.current.inspect();
+      else remoteStateRef.current?.();
+    };
+    return () => { channel.close(); remoteChannelRef.current = null; };
+  }, []);
+  useEffect(() => { remoteStateRef.current?.(); }, [activeStoryIndex, activeMode]);
 
 
   const getTooltip = useCallback(({object, layer}: any) => {
