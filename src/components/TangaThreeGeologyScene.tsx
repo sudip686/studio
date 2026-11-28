@@ -1117,6 +1117,8 @@ function makeCameraShot(
 // screen-up shift keeps the lower-left title zone dimmer than the slab.
 const CINEMATIC_RELIEF_FRAME = 0.3;
 const CINEMATIC_RELIEF_SHIFT = 0.13;
+// Share of the frame width the two pits should span in the Cinema mine-plan overview.
+const CINEMATIC_PIT_FILL = 0.63; // tuned: yields ~55% measured
 
 function cameraShotForMode(mode: GeologyMode, lowCamera: boolean): CameraShot {
   if (mode === 'topography') {
@@ -3384,6 +3386,28 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const bounds = new THREE.Box3();
         for (const pit of sitePlan.pits) {
           for (const [x,z] of pit.ring) bounds.expandByPoint(stage.localToWorld(new THREE.Vector3(x,pit.surface,z)));
+        }
+        if (cinematicRef.current) {
+          // Cinema: frame the two pits alone, low and oblique, so they fill about 55% of the width.
+          const pitCentre = bounds.getCenter(new THREE.Vector3());
+          const pitSize = bounds.getSize(new THREE.Vector3());
+          const lowFov = 40;
+          const lowTangent = Math.tan(THREE.MathUtils.degToRad(lowFov) / 2);
+          const horizontalSpan = Math.hypot(pitSize.x, pitSize.z);
+          const lowDistance = Math.max(120, horizontalSpan / (CINEMATIC_PIT_FILL * 2 * lowTangent * camera.aspect));
+          const lowDirection = new THREE.Vector3(1, .34, .62).normalize();
+          scheduleCameraTween(pitCentre.clone().addScaledVector(lowDirection, lowDistance), pitCentre, 1.5, lowFov);
+          // Diagnostic: share of the frame the pit footprints span once the tween settles.
+          const framedPits = sitePlan.pits;
+          window.setTimeout(() => {
+            const screenBox = new THREE.Box2();
+            for (const pit of framedPits) for (const [x, z] of pit.ring) {
+              const p = stage.localToWorld(new THREE.Vector3(x, pit.surface, z)).project(camera);
+              screenBox.expandByPoint(new THREE.Vector2(p.x, p.y));
+            }
+            host.dataset.pitFrame = JSON.stringify({w: +((screenBox.max.x - screenBox.min.x) / 2).toFixed(2), h: +((screenBox.max.y - screenBox.min.y) / 2).toFixed(2)});
+          }, 1800);
+          return true;
         }
         if (processPlant) bounds.expandByObject(processPlant);
         if (feedAnchor) bounds.expandByPoint(stage.localToWorld(feedAnchor.clone()));

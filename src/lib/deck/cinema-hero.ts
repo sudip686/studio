@@ -19,6 +19,8 @@ export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
   drillholes: {value: '100', caption: 'Diamond holes'},
   resource: {tanga: true, value: '148', unit: 'Mt', caption: '@ 4.94% TGC', tag: 'Indicated'},
   mine_planning: {tag: 'Conceptual'},
+  // Overview: the layout has exactly two RF1 optimized pit shells (the scene refuses to build otherwise).
+  'mine_planning/shell': {value: '2', unit: 'pits', caption: 'RF1 optimized shells', tag: 'Conceptual'},
   // Pit blocks view: the displayed RF1 cells are the >=3% TGC cells inside both optimized shells.
   'mine_planning/pit-blocks': {value: '≥3', unit: '% TGC', caption: 'RF1 ore cells inside both pit shells', tag: 'Conceptual'},
   metallurgy: {value: '>97', unit: '% TC', caption: 'Concentrate · all 8 composites', tag: 'Illustrative'},
