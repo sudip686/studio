@@ -723,19 +723,57 @@ export function restorePitTerrain(geometry:THREE.BufferGeometry){
   if(index){geometry.setIndex(index);geometry.computeBoundingSphere();geometry.userData.sourceTerrainIndex=undefined;}
 }
 
-/** Interpolate the source bench levels across cell edges and preserve the RF1 mask. */
+/** Build a terraced interpretation of the RF1 slope-controlled bench plan. */
 export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:number,z:number)=>number){
   const positions:number[]=[],colors:number[]=[],indices:number[]=[];
   // Open-pit read: pale working treads, darker batter faces, a bright crest line where each face meets the tread above,
   // a shadowed toe, and darkening with depth. Colour only: the registered RF1 elevations are untouched.
-  const tread=new THREE.Color(0xc4aa84),batter=new THREE.Color(0x6c5440),crest=new THREE.Color(0xe3d2b0),toe=new THREE.Color(0x45362a),shade=new THREE.Color();
+  const tread=new THREE.Color(0xc4aa84),batter=new THREE.Color(0x6c5440),crestTone=new THREE.Color(0xe3d2b0),toeTone=new THREE.Color(0x45362a),shade=new THREE.Color();
   const PIT_AO_DEPTH_M=70;
   const subdivisions=4;
   const vertices=new Map<number,number>();
   const active=(i:number,j:number)=>Boolean(surface.mask[i]?.[j])&&Number.isFinite(surface.pitElevation[i]?.[j]);
-  const benchInterval=CONCEPT.bench;
+  const design=surface.benchDesign;
+  const benchHeight=design?.bench_height??CONCEPT.bench;
+  // Use the plan's middle weathering slope across the visual concept. The
+  // input has no engineered sectors or ramp alignment.
+  const benchPitch=benchHeight/Math.tan(THREE.MathUtils.degToRad(design?.overall_slope_deg.transition??43.5));
+  const faceRun=benchHeight/Math.tan(THREE.MathUtils.degToRad(design?.batter_deg??CONCEPT.batterDegrees));
   const stride=surface.width*subdivisions+1;
+  const crestEdges:{u:number;v:number;alongX:boolean}[]=[];
+  const crestRows=Array.from({length:surface.height},()=>[] as number[]);
+  let depthLimit=0;
 
+  for(let i=0;i<surface.width;i++)for(let j=0;j<surface.height;j++){
+    if(!active(i,j))continue;
+    depthLimit=Math.max(depthLimit,((surface.benchIndex[i]?.[j]??0)+1)*benchHeight);
+    for(const [di,dj] of [[-1,0],[1,0],[0,-1],[0,1]]){
+      if(active(i+di,j+dj))continue;
+      const u=i+di*.5,v=j+dj*.5;
+      crestEdges.push({u,v,alongX:dj!==0});
+      crestRows[j].push(height(surface.x0+u*surface.dx,surface.z0+v*surface.dz));
+    }
+  }
+  depthLimit=Math.min(depthLimit,design?.max_depth??depthLimit);
+
+  const dx=Math.abs(surface.dx),dz=Math.abs(surface.dz);
+  const distanceToCrest=(u:number,v:number)=>{
+    let nearest=Infinity;
+    for(const edge of crestEdges){
+      const x=Math.abs(u-edge.u),z=Math.abs(v-edge.v);
+      const ex=(edge.alongX?Math.max(0,x-.5):x)*dx;
+      const ez=(edge.alongX?z:Math.max(0,z-.5))*dz;
+      nearest=Math.min(nearest,ex*ex+ez*ez);
+    }
+    return Math.sqrt(nearest);
+  };
+
+  // Sample the surveyed crest along strike to avoid transferring each
+  // hillside bump to every tread. Keep the actual terrain at the outer edge.
+  const crestProfile=crestRows.map((_,j)=>{
+    const window=crestRows.slice(Math.max(0,j-4),j+5).flat().sort((a,b)=>a-b);
+    return window[Math.floor(window.length/2)];
+  });
   const vertex=(ix:number,iz:number)=>{
     const key=iz*stride+ix;
     const existing=vertices.get(key);
@@ -743,43 +781,22 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     const u=ix/subdivisions-.5,v=iz/subdivisions-.5;
     const x=surface.x0+u*surface.dx,z=surface.z0+v*surface.dz;
     const ground=height(x,z);
-    const i=Math.floor(u),j=Math.floor(v);
-    let level=0,offset=0,total=0;
-    for(let di=0;di<=1;di++)for(let dj=0;dj<=1;dj++){
-      const weight=(1-Math.abs(u-i-di))*(1-Math.abs(v-j-dj));
-      if(weight<=0)continue;
-      const row=i+di,col=j+dj;
-      if(!active(row,col))continue;
-      const registered=surface.pitElevation[row][col];
-      const sourceLevel=surface.sourceBenchElevation?.[row]?.[col]??registered;
-      level+=sourceLevel*weight;
-      offset+=(registered-sourceLevel)*weight;
-      total+=weight;
-    }
-
-    // A shared sample on the mask boundary meets the terrain. Keep all
-    // remaining vertices at or below ground, including shallow rim cells.
-    const cellX=Math.floor(ix/subdivisions),cellZ=Math.floor(iz/subdivisions);
-    const minX=ix%subdivisions===0?cellX-1:cellX;
-    const minZ=iz%subdivisions===0?cellZ-1:cellZ;
-    let onRim=false;
-    for(let row=minX;row<=cellX;row++)for(let col=minZ;col<=cellZ;col++){
-      if(!active(row,col))onRim=true;
-    }
-    const band=total?level/total/benchInterval:ground/benchInterval;
-    const step=Math.floor(band),fraction=band-step;
-    // Hold the digitized levels across broad treads. A short continuous
-    // transition between them produces a sloped batter instead of a wall
-    // along the edges of individual 10 metre source cells.
-    const transition=THREE.MathUtils.smoothstep(fraction,.26,.74);
-    const elevation=(step+transition)*benchInterval+(total?offset/total:0);
-    const y=onRim?ground:Math.min(elevation,ground);
-    // Fraction .26-.74 is the batter: its upper edge (.74) is the crest of the bench above, its lower edge (.26) the toe.
-    const wall=Math.min(1,transition*(1-transition)*4);
+    const distance=distanceToCrest(u,v);
+    const row=THREE.MathUtils.clamp(v,0,surface.height-1);
+    const j=Math.floor(row);
+    const crest=THREE.MathUtils.lerp(crestProfile[j]??ground,crestProfile[j+1]??ground,row-j);
+    const bench=Math.floor(distance/benchPitch);
+    const within=distance-bench*benchPitch;
+    const face=THREE.MathUtils.clamp(within/faceRun,0,1);
+    const depth=Math.min(depthLimit,(bench+face)*benchHeight);
+    const cutWeight=THREE.MathUtils.smoothstep(distance,0,benchPitch);
+    const y=THREE.MathUtils.lerp(ground,Math.min(crest-depth,ground),cutWeight);
+    // Open-pit read (colour only; the registered RF1 geometry above is untouched). `face` runs 0 at the crest of a batter to 1 at its toe.
+    const wall=THREE.MathUtils.smoothstep(face,0,.08)*(1-THREE.MathUtils.smoothstep(face,.92,1));
     shade.copy(tread).lerp(batter,wall);
-    shade.lerp(crest,THREE.MathUtils.smoothstep(fraction,.6,.74)*(1-THREE.MathUtils.smoothstep(fraction,.74,.84))*.85);
-    shade.lerp(toe,(1-THREE.MathUtils.smoothstep(fraction,.26,.4))*THREE.MathUtils.smoothstep(fraction,.16,.26)*.7);
-    // Fixed rock striation along the faces, then ambient darkening toward the pit floor (depth below the displayed ground).
+    shade.lerp(crestTone,(1-THREE.MathUtils.smoothstep(face,.02,.14))*wall*.9);
+    shade.lerp(toeTone,THREE.MathUtils.smoothstep(face,.78,.95)*wall*.7);
+    // Fixed rock striation along the faces, then darkening toward the pit floor.
     const rock=1+Math.sin(x*.19+z*.07)*Math.sin(z*.23-x*.05)*.05*wall;
     const depthDarkening=1-Math.min(1,Math.max(0,ground-y)/PIT_AO_DEPTH_M)*.38;
     shade.multiplyScalar(rock*depthDarkening);

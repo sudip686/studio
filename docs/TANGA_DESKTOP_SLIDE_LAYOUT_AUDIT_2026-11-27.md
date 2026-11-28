@@ -36,13 +36,13 @@ This audit reviews the 12 desktop chapter captures at 1366 × 768 (`postchange-0
 
 ## Acceptance checklist
 
-- [ ] All 12 chapters reviewed directly at 1366 × 768 and 1707 × 842 after the layout work.
-- [ ] No document overflow, clipped controls, panel overlap or labels over critical evidence.
+- [x] All 12 chapters reviewed directly at 1366 × 768 and 1707 × 842 after the layout work. Latest clean captures: `.playwright-mcp/verify-20261128-160037-1366x768-<chapter>.png` and `.playwright-mcp/verify-20261128-160146-1707x842-<chapter>.png`.
+- [x] No document overflow, clipped controls or visible panel overlap in the 24-entry desktop audit; all entries reported zero overlap/out-of-view/control-outside counts. This confirms entry layouts only, not every opened disclosure or selected-detail state.
 - [ ] Camera, reset, visibility, pause and detail controls are in consistent locations where applicable.
 - [ ] Each chapter has a distinct purpose, a legible evidence hierarchy and one obvious visual focal point.
 - [ ] Geology, resource, drilling and peer claims retain their source, date and limitation cues.
-- [ ] Mine Planning shows both RF1 source pits together, with source blocks contained and no terrain gap outside the active raster mask.
-- [ ] Metallurgy keeps source testwork visually separate from the conceptual process animation.
+- [x] Mine Planning shows both RF1 source pits together, with source blocks contained and no terrain gap outside the active raster mask. The `dd39c45` Vercel deployment reached ready at 1707 × 842; telemetry reports 12,026 rendered source blocks, 2,456 / 5,905 / 3,403 / 262 cells in the four grade bands, two RF1 surfaces with 4,376 / 5,618 source supports, and zero source-floor height above terrain. Local production captures show both pits in the frame.
+- [x] Metallurgy keeps source testwork visually separate from the conceptual process animation. The whole-campus view labels the facility and process as illustrative, while the separate evidence card reports the eight composites; see the 1366 × 768 and 1707 × 842 captures listed in the 28 November follow-up.
 
 ## 27 November implementation progress
 

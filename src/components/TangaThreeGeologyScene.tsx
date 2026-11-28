@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import proj4 from 'proj4';
-import {planSiteFromPitSurfaces, sourcePitSurfaceCutRings, inside, rectangleContained, overlaps, rectangle, type SitePlan, type Point2, type SourcePitSurface} from '@/lib/deck/site-planning';
+import {planSiteFromPitSurfaces, sourcePitSurfaceCutRings, inside, rectangleContained, overlaps, rectangle, type SitePlan, type Point2, type SourcePitSurface, type SourcePitBenchDesign} from '@/lib/deck/site-planning';
 import {buildConcentrator, placeConcentrator, buildMinePlanningPitSurface, sourcePitElevationAt, sourcePitTopographyAt, gradeConceptPad, showConceptTerrain, setPitTerrainComparison, conceptPadHeight, type ConceptPad} from '@/lib/deck/mine-scene';
 import {cutPitTerrain} from '@/lib/deck/pit-terrain-cut';
 import {planHaulRoute, buildHaulRoad, buildHaulTruck, routePosition} from '@/lib/deck/mine-haulage';
@@ -325,6 +325,7 @@ type TangaThreeGeologySceneProps = {
   /** Drives the Transparency control in the Inspect controller column. */
   onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
   pitGradeFocus?: string | null;
+  pitBlocksFocus?: boolean;
   terrainCompare?: {enabled: boolean; split: number};
   onTerrainCompareSplit?: (split: number) => void;
   inspectionMode?: boolean;
@@ -807,25 +808,6 @@ function resourceBlockCenterY(block: ResourceBlock, _voxelScale: number, _resour
   return block.y;
 }
 
-/** Indexed cube corners keep every source block lightweight and camera-independent. */
-function createMinePlanBlockGeometry() {
-  const geometry = createResourceCellGeometry();
-  const positions = geometry.getAttribute('position');
-  const faceTone = new Float32Array(positions.count * 3);
-  for (let i = 0; i < positions.count; i += 1) {
-    const y = positions.getY(i);
-    const x = positions.getX(i);
-    const z = positions.getZ(i);
-    // Bright tops and darker lower sides add stable depth without PBR flicker.
-    const tone = y > 0 ? 1.08 + (x + z) * 0.025 : y < 0 ? 0.42 + (x + z) * 0.035 : 0.68;
-    faceTone[i * 3] = tone;
-    faceTone[i * 3 + 1] = tone;
-    faceTone[i * 3 + 2] = tone;
-  }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(faceTone, 3));
-  return geometry;
-}
-
 /**
  * Keep source cells legible as individual blocks when the full pit population
  * is shown. The inset edge is derived from each unit cube's local coordinates,
@@ -1053,7 +1035,7 @@ function materialsForObject(object: THREE.Object3D) {
  * any sense of where "ground level" is, which is the reference decks' whole
  * trick for making depth legible.
  */
-function terrainOpacityForView(mode: GeologyMode, view: SurfaceCameraView) {
+function terrainOpacityForView(mode: GeologyMode, view: SurfaceCameraView, pitBlocksFocus = false) {
   // Looking up from beneath: the surface becomes a ceiling. Keep it faint so
   // it reads as the roof of the deposit without hiding the model.
   if (view === 'bottom') {
@@ -1062,6 +1044,11 @@ function terrainOpacityForView(mode: GeologyMode, view: SurfaceCameraView) {
     if (mode === 'mine_planning') return 0.24;
     return 0.3;
   }
+
+  // In mine-plan shots focused on source grade cells, match the Resource
+  // chapter's terrain transparency so the identical TGC bands read clearly
+  // through the surface. The site overview remains fully opaque and natural.
+  if (mode === 'mine_planning' && pitBlocksFocus) return 0.32;
 
   // Plan view: the ground is the subject again, so keep it solid.
   if (view === 'top') {
@@ -1080,9 +1067,9 @@ if (mode === 'mine_planning') return 1;
 }
 
 /** Authored surface opacity stays fixed while orbiting outside the subsurface chapter. */
-function terrainOpacityForPresentation(mode: GeologyMode, view: SurfaceCameraView, mappedSurface = false) {
+function terrainOpacityForPresentation(mode: GeologyMode, view: SurfaceCameraView, mappedSurface = false, pitBlocksFocus = false) {
   if (mappedSurface) return .92;
-  return terrainOpacityForView(mode, mode === 'subsurface' ? view : 'default');
+  return terrainOpacityForView(mode, mode === 'subsurface' ? view : 'default', pitBlocksFocus);
 }
 
 function makeCameraShot(
@@ -2339,6 +2326,7 @@ export type WebGlRecoveryView = {
   position: [number, number, number];
   target: [number, number, number];
   up?: [number, number, number];
+  surfaceOpacity?: number | null;
   sitePlanView?: boolean;
   pitBlockFocus?: 0 | 1 | null;
   miningBeat?: number;
@@ -2366,6 +2354,7 @@ export default function TangaThreeGeologyScene({
   layerSettings = DEFAULT_LAYER_SETTINGS,
   onLayerOpacity,
   pitGradeFocus = null,
+  pitBlocksFocus = false,
   terrainCompare = {enabled: false, split: 50},
   onTerrainCompareSplit,
   inspectionMode = false,
@@ -2460,10 +2449,12 @@ export default function TangaThreeGeologyScene({
   const spotlightRef=useRef('');spotlightRef.current=spotlight;
   const [journeyHoles,setJourneyHoles]=useState<string[]>([]),[journeyHole,setJourneyHole]=useState(''),[journeyReadout,setJourneyReadout]=useState('');
   const resetSurfaceRef=useRef<(()=>void)|null>(null);
-  const [surfaceOpacity, setSurfaceOpacity] = useState<number|null>(null);
+  const [surfaceOpacity, setSurfaceOpacity] = useState<number|null>(()=>parentRecoveryView?.mode===mode&&'surfaceOpacity'in parentRecoveryView?parentRecoveryView.surfaceOpacity??null:null);
   const [authoredSurfaceOpacity,setAuthoredSurfaceOpacity]=useState(1);
   useEffect(()=>{if(surfaceOpacity===null)resetSurfaceRef.current?.();},[surfaceOpacity]);
   const surfaceOpacityRef=useRef<number|null>(null);surfaceOpacityRef.current=surfaceOpacity;
+  const pitBlocksFocusRef=useRef(pitBlocksFocus);pitBlocksFocusRef.current=pitBlocksFocus;
+  useEffect(()=>{if(surfaceOpacityRef.current===null)resetSurfaceRef.current?.();},[pitBlocksFocus]);
   const [resourceCutoff, setResourceCutoff] = useState(3);
   const [resourceCutoffMax, setResourceCutoffMax] = useState(12);
   const [resourceCutoffSummary, setResourceCutoffSummary] = useState<ResourceCutoffSummary|null>(null);
@@ -2912,7 +2903,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     terrainMaterialsRef.current = terrainSurfaceMaterials;
     let surfaceCameraView: SurfaceCameraView = lowCamera ? 'bottom' : 'default';
     const applyTerrainSurfaceView = () => {
-      const opacity = terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique);
+      const opacity = terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current);
       const isGlass = opacity < 1;
       setAuthoredSurfaceOpacity(opacity);
       terrainSurfaceMaterials.forEach((material) => {
@@ -2960,6 +2951,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             position: candidate.position,
             target: candidate.target,
             ...(validVector(candidate.up)?{up:candidate.up}:{}),
+            ...('surfaceOpacity' in candidate&&(candidate.surfaceOpacity===null||(typeof candidate.surfaceOpacity==='number'&&Number.isFinite(candidate.surfaceOpacity)&&candidate.surfaceOpacity>=0&&candidate.surfaceOpacity<=1))?{surfaceOpacity:candidate.surfaceOpacity}:{}),
             ...(typeof candidate.sitePlanView==='boolean'?{sitePlanView:candidate.sitePlanView}:{}),
             ...(mode === 'mine_planning' && (candidate.pitBlockFocus === 0 || candidate.pitBlockFocus === 1 || candidate.pitBlockFocus === null)
               ? {pitBlockFocus: candidate.pitBlockFocus} : {}),
@@ -2972,6 +2964,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       }
       if (stored) sessionStorage.removeItem(recoveryViewKey);
     } catch { /* Session storage is optional; retain the authored camera. */ }
+    if(recoveryView&&'surfaceOpacity'in recoveryView)setSurfaceOpacity(recoveryView.surfaceOpacity??null);
     const camera = new THREE.PerspectiveCamera(42, host.clientWidth / host.clientHeight, 0.1, mode === 'subsurface' ? 65000 : 26000);
     camera.fov = recoveryView?.fov ?? cameraShot.fov;
     if(recoveryView?.up)camera.up.fromArray(recoveryView.up);
@@ -3031,6 +3024,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         position: camera.position.toArray() as [number, number, number],
         target: controlsRef.current?.target.toArray() as [number, number, number] ?? DEFAULT_CAMERA_TARGET.toArray() as [number, number, number],
         up: camera.up.toArray() as [number, number, number],
+        surfaceOpacity: surfaceOpacityRef.current,
         sitePlanView,
         ...(mode === 'mine_planning' ? {
           pitBlockFocus: activePitBlockFocusRef.current,
@@ -3324,7 +3318,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const retainFrame = geologyOblique;
         leaveGeologyPlan(true); geologyOblique = false;
         setMappedSurfaceStage(false);
-        setAuthoredSurfaceOpacity(terrainOpacityForPresentation(mode,surfaceCameraView,geologyPlan||geologyOblique));
+        setAuthoredSurfaceOpacity(terrainOpacityForPresentation(mode,surfaceCameraView,geologyPlan||geologyOblique,pitBlocksFocusRef.current));
         if (retainFrame) cameraTween=null;
         setSectionEnabled(false);explodedRef.current=false;setExploded(false);separation=0;
         if (!retainFrame) scheduleCameraTween(cameraShot.to.clone(),cameraShot.target.clone(),2,cameraShot.fov);
@@ -3828,8 +3822,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           // saturated grades are the only vivid thing on screen; a pale
           // surface competes with the data and washes the whole frame out.
           color: mode==='subsurface' ? 0x52616a : TERRAIN_GROUND_COLOR,
-          transparent: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique) < 1,
-          opacity: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique),
+          transparent: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current) < 1,
+          opacity: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current),
           alphaTest: 0,
           side: THREE.DoubleSide,
           vertexColors: true,
@@ -3837,7 +3831,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           // lifting the whole surface toward white under the environment map.
           emissive: new THREE.Color('#241a12'),
           emissiveIntensity: 0.06,
-          depthWrite: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique) >= 1,
+          depthWrite: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current) >= 1,
           depthTest: true,
           polygonOffset: true,
           polygonOffsetFactor: 2,
@@ -3981,12 +3975,12 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             color: mode === 'subsurface' ? 0x52616a : 0x9a8267,
             colorWrite: true,
             toneMapped: false,
-            transparent: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique) < 1,
-            opacity: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique),
+            transparent: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current) < 1,
+            opacity: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current),
             alphaTest: 0,
             side: THREE.DoubleSide,
             forceSinglePass: true,
-            depthWrite: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique) >= 1,
+            depthWrite: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current) >= 1,
             depthTest: true,
             polygonOffset: true,
             polygonOffsetFactor: 2,
@@ -4009,8 +4003,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           satelliteTerrainMaterial ?? new THREE.MeshLambertMaterial({
             map: null,
             color: 0xffffff,
-            transparent: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique) < 1,
-            opacity: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique),
+            transparent: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current) < 1,
+            opacity: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current),
             emissive: new THREE.Color('#000000'),
             emissiveIntensity: 0,
             alphaTest: 0,
@@ -4018,7 +4012,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             forceSinglePass: true,
             vertexColors: mode === 'topography',
             dithering: true,
-            depthWrite: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique) >= 1,
+            depthWrite: terrainOpacityForPresentation(mode, surfaceCameraView, geologyPlan || geologyOblique, pitBlocksFocusRef.current) >= 1,
             depthTest: true,
             polygonOffset: true,
             polygonOffsetFactor: 2,
@@ -4264,7 +4258,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const boundary: Point2[] = (licenceRing?.[0] ?? []).map(([lon, lat]) => {const p = localPoint(lon, lat, 700); return [p.x, p.z];});
         const referenceResponse=await fetchAsset('/generated/orewaste-reference.json?v=rf1-continuous-benches-20261031',{cache:'force-cache'});
         if(!referenceResponse.ok)throw new Error('Ore/waste scenario reference unavailable');
-        const reference=await referenceResponse.json() as {blocks:number[][];provenance:{sourceTimestamp:string;sourceFile?:string};pitSurfaces?:{components:Array<{x0:number;y0:number;dx:number;dy:number;width:number;height:number;support:number;topography:number[][];pitElevation:number[][];benchIndex:number[][];mask:number[][]}>}};
+        const reference=await referenceResponse.json() as {blocks:number[][];provenance:{sourceTimestamp:string;sourceFile?:string};pitSurfaces?:{design?:SourcePitBenchDesign;components:Array<{x0:number;y0:number;dx:number;dy:number;width:number;height:number;support:number;topography:number[][];pitElevation:number[][];benchIndex:number[][];mask:number[][]}>}};
         if(cancelled)return;
         const sourceComponents=reference.pitSurfaces?.components??[];
         sourcePitSurfaces=sourceComponents.map((source,index)=>{
@@ -4281,7 +4275,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               return terrainSurfaceY(terrainResources,x,-z)+(rl-sourceGround)*VERTICAL_EXAGGERATION;
             })),
             topography:source.topography.map(column=>column.map(rl=>(rl-LOCAL_VERTICAL_DATUM)*VERTICAL_EXAGGERATION)),
-            sourceBenchElevation:source.pitElevation,benchIndex:source.benchIndex,mask:source.mask,
+            benchDesign:reference.pitSurfaces?.design,benchIndex:source.benchIndex,mask:source.mask,
           };
         });
         if(sourcePitSurfaces.length!==2)throw new Error('Two RF1 optimized pit surfaces are required for Mine Planning');
@@ -5202,11 +5196,12 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               for(const [bandIndex,band] of pitGradeBands.entries()){
                 const subset=pitBlocks.get(band.key)??[];
                 if(!subset.length)continue;
-                // Match the resource chapter's fixed grade palette. Flat face
-                // tones show cube depth without camera-dependent color changes.
-                const material=new THREE.MeshBasicMaterial({color:band.color,vertexColors:true,transparent:false,opacity:1,depthTest:true,depthWrite:true,toneMapped:false});
-                addStableResourceCellEdges(material);
-                const mesh=new THREE.InstancedMesh(createMinePlanBlockGeometry(),material,subset.length);
+                // Match Resource's source-cell appearance: a solid, exact grade
+                // colour on every cube face. The previous vertex tint darkened
+                // different faces, so adjacent cells no longer read as the same
+                // grade palette when compared with the Resource chapter.
+                const material=new THREE.MeshBasicMaterial({color:band.color,vertexColors:false,transparent:false,opacity:1,depthTest:true,depthWrite:true,toneMapped:false});
+                const mesh=new THREE.InstancedMesh(createResourceCellGeometry(),material,subset.length);
                 mesh.name=`${pitIndex===0?'North':'South'} pit · ${band.range} model cells`;
                 mesh.userData.pitIndex=pitIndex;
                 mesh.userData.gradeBand=band.key;
@@ -5228,7 +5223,39 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                   matrices[offset+14]=b.z;
                   matrices[offset+15]=1;
                 });
-                mesh.instanceMatrix.needsUpdate=true;tagDeckLayer(mesh,'blocks');stage.add(mesh);targetMeshes.push(mesh);revealBlocks.push(mesh);pickables.push(mesh);
+                mesh.instanceMatrix.needsUpdate=true;
+                tagDeckLayer(mesh,'blocks');
+                stage.add(mesh);
+                targetMeshes.push(mesh);
+                revealBlocks.push(mesh);
+                pickables.push(mesh);
+
+                // Resource uses a fine dark edge pass so adjacent grade cells
+                // stay individually legible at presentation distance. Apply the
+                // same treatment to the exact same pit source-cell transforms.
+                const outlineMaterial=new THREE.MeshBasicMaterial({
+                  color:0x071116,
+                  wireframe:true,
+                  transparent:true,
+                  opacity:.24,
+                  depthTest:true,
+                  depthWrite:false,
+                  polygonOffset:true,
+                  polygonOffsetFactor:-2,
+                  polygonOffsetUnits:-2,
+                  fog:false,
+                });
+                const outline=new THREE.InstancedMesh(createResourceCellGeometry(),outlineMaterial,subset.length);
+                outline.name=`${mesh.name} · cell edges`;
+                outline.userData.pitIndex=pitIndex;
+                outline.userData.gradeBand=band.key;
+                outline.userData.pitBlockOutline=true;
+                outline.renderOrder=mesh.renderOrder+0.01;
+                outline.instanceMatrix.array.set(mesh.instanceMatrix.array);
+                outline.instanceMatrix.needsUpdate=true;
+                tagDeckLayer(outline,'blocks');
+                stage.add(outline);
+                targetMeshes.push(outline);
               }
             });
             if(cancelled)return;
@@ -5243,16 +5270,39 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             setPitBlocksStatus('ready');
             return true;
           };
+          let mineBlockBuildPromise:Promise<boolean|undefined>|null=null;
+          const scheduleMinePlanBlockBuild=(sourceBlocks:ResourceBlock[])=>{
+            if(cancelled||mineBlockBuildPromise||!sourceBlocks.length)return;
+            host.dataset.miningBlocksState='filtering';
+            host.dataset.mineTargetFilterTotal=String(sourceBlocks.length);
+            host.dataset.mineTargetFilterProgress='0';
+            setPitBlocksStatus('loading');
+            const buildPromise=buildPitBlockTargets(sourceBlocks);
+            mineBlockBuildPromise=buildPromise;
+            void buildPromise.then(built=>{
+              if(!built||cancelled)return;
+              if(revealActionRef.current==='pitcut'||revealActionRef.current==='benches')revealCommand.current?.(revealActionRef.current);
+              pitBlockRetryRef.current=null;
+              setStatus('RF1 source ore blocks registered inside both optimized pit shells');
+              if(siteSceneReady)reportLoadState('ready',resources?'ready':'degraded',resources?.quality??assetQuality,`${host.dataset.miningTargetsDisplayed??0} source ore blocks registered in Mine Planning`);
+            }).catch(error=>{
+              if(cancelled)return;
+              console.warn('Mine-plan pit surfaces remain available; source ore cells could not be prepared.',error);
+              host.dataset.miningBlocksState='error';
+              setPitBlocksStatus('error');
+              setStatus('RF1 pit surfaces ready · source ore cells unavailable; choose Inspect to retry');
+              if(siteSceneReady)reportLoadState('ready','degraded',resources?.quality??assetQuality,'Mine-plan site ready · source block model unavailable');
+            }).finally(()=>{
+              if(mineBlockBuildPromise===buildPromise)mineBlockBuildPromise=null;
+            });
+          };
+          pitBlockRetryRef.current=()=>{
+            if(host.dataset.miningBlocksState==='error')scheduleMinePlanBlockBuild(minePlanSourceBlocks);
+          };
           if(blocks.length){
             buildPitBlockTargets(blocks);
           }else if(minePlanSourceBlocks.length){
-            host.dataset.miningBlocksState='filtering';
-            const built=await buildPitBlockTargets(minePlanSourceBlocks);
-            if(!built||cancelled)return;
-            if(revealActionRef.current==='pitcut'||revealActionRef.current==='benches')revealCommand.current?.(revealActionRef.current);
-            pitBlockRetryRef.current=null;
-            setStatus('RF1 source ore blocks registered inside both optimized pit shells');
-            if(siteSceneReady)reportLoadState('ready',resources?'ready':'degraded',resources?.quality??assetQuality,`${host.dataset.miningTargetsDisplayed??0} source ore blocks registered in Mine Planning`);
+            scheduleMinePlanBlockBuild(minePlanSourceBlocks);
           }
           const sourceTerrain = terrainMeshes[0]?.geometry;
           const cut = sourceTerrain ? prepareMineTerrain(sourceTerrain) : null;
@@ -5267,7 +5317,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           sitePlan.audit.push('Haul-road geometry omitted: the supplied optimized shell does not include an engineered ramp alignment or checked gradient');
           const orderedSourcePitSurfaces=[...sourcePitSurfaces].sort((a,b)=>(a.z0+(a.height-1)*a.dz/2)-(b.z0+(b.height-1)*b.dz/2));
           if(mode==='mine_planning'){
-            host.dataset.minePitSurfaceSource=cut?'RF1 10 m source bench raster':'RF1 10 m source bench raster · terrain unavailable';
+            host.dataset.minePitSurfaceSource=cut?'RF1 slope-controlled bench concept':'RF1 slope-controlled bench concept · terrain unavailable';
             host.dataset.minePitSurfaceSupports=JSON.stringify(orderedSourcePitSurfaces.map(surface=>({id:surface.id,support:surface.support,width:surface.width,height:surface.height})));
           }
           for (const [index,pit] of sitePlan.pits.entries()) {
@@ -6242,7 +6292,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         mesh.visible=showPitBlocks;
         mesh.material.depthTest=!presentationOptions.current.targetXray;
         const storyReveal=story.playing&&beat===2&&!reducedMotion.matches?Math.min(1,Math.max(0,(storyAge-8)/1.2)):1;
-        const opacity=layerSettingsRef.current.blocks.opacity*storyReveal,transparent=opacity<.999;
+        const opacity=layerSettingsRef.current.blocks.opacity*storyReveal*(mesh.userData.pitBlockOutline ? .24 : 1),transparent=opacity<.999;
         if(mesh.material.transparent!==transparent){mesh.material.transparent=transparent;mesh.material.needsUpdate=true;}
         mesh.material.opacity=opacity;
         mesh.material.depthWrite=!presentationOptions.current.targetXray&&!transparent;
