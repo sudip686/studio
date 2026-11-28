@@ -3,7 +3,7 @@
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+  .tanga-cinema, .tanga-scrubber, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
 ) { display: none !important; }
 
 .tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas) { display: none !important; }
@@ -29,3 +29,24 @@
 
 /* hud.css hides the title globally; Cinema owns it. */
 .tanga-deck.tanga-deck--cinema .tanga-deck__title { display: block !important; position: absolute; left: 6vw; right: auto; top: auto; bottom: 18vh; width: min(62vw, 880px); transform: none; translate: none; z-index: 30; pointer-events: none; text-shadow: 0 2px 24px rgba(11,13,16,.7); }
+
+/* Scrubber: the single chapter navigation. Auto-hides after idle. */
+.tanga-deck--cinema > .tanga-scrubber { display: flex !important; }
+.tanga-scrubber { position: absolute; left: 50%; bottom: 14px; z-index: 40; transform: translateX(-50%); display: flex; gap: 28px; align-items: flex-end; color: #e6e1d8; transition: opacity .35s ease, transform .35s ease; }
+.tanga-scrubber[data-awake='false'] { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
+.tanga-scrubber__act { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tanga-scrubber__act-label { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .55; }
+.tanga-scrubber__ticks { display: flex; gap: 4px; }
+.tanga-scrubber__tick { position: relative; width: 22px; height: 22px; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.tanga-scrubber__tick::before { content: ''; position: absolute; left: 3px; right: 3px; top: 10px; height: 2px; background: rgba(230,225,216,.3); transition: background .2s, height .2s, top .2s; }
+.tanga-scrubber__tick[data-state='done']::before { background: rgba(230,225,216,.75); }
+.tanga-scrubber__tick[data-state='active']::before { top: 8px; height: 6px; background: #e6e1d8; }
+.tanga-scrubber__tick:hover::before, .tanga-scrubber__tick:focus-visible::before { background: #fff; }
+.tanga-scrubber__tick:focus-visible { outline: 1px solid #e6e1d8; outline-offset: 1px; }
+.tanga-scrubber__tip { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; font-size: 11px; letter-spacing: .08em; background: rgba(11,13,16,.88); border: 1px solid rgba(230,225,216,.2); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.tanga-scrubber__tick:hover .tanga-scrubber__tip, .tanga-scrubber__tick:focus-visible .tanga-scrubber__tip, .tanga-scrubber__tick[data-state='active'] .tanga-scrubber__tip { opacity: 1; }
+.tanga-scrubber__tick[data-state='active'] .tanga-scrubber__tip { opacity: 0; }
+.tanga-scrubber__tick[data-state='active']:hover .tanga-scrubber__tip { opacity: 1; }
+.tanga-cinema__progress { bottom: 0; }
+/* Old nav bars are replaced by the scrubber. */
+.tanga-deck .tanga-deck__chips { display: none !important; }

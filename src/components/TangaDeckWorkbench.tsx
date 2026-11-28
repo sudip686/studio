@@ -32,6 +32,7 @@ import TangaPeerBenchmark from './TangaPeerBenchmark';
 import TangaStoryCue from './TangaStoryCue';
 import TangaCinematicChrome from './TangaCinematicChrome';
 import TangaCinemaLayer from './TangaCinemaLayer';
+import TangaScrubber from './TangaScrubber';
 import TangaGeologyMapStage, {type GeologyUnitSelection} from './TangaGeologyMapStage';
 import {DEVELOPMENT_SITE, type DevelopmentView} from '@/data/tanga-development';
 import {TANGA_STORY, EXECUTIVE_STORY_SECONDS} from '@/data/tanga-story';
@@ -923,6 +924,7 @@ const STORY_ACTS: StoryAct[] = [
   {id: 'asset', label: 'The evidence', theme: '#d96a2a', numeral: 'II', thesis: 'Follow survey, drilling and geology into the estimate, then compare its reported scale.'},
   {id: 'value', label: 'The next stage', theme: '#e0a94f', numeral: 'III', thesis: 'Connect the concept, testwork and infrastructure to the next study decisions.'},
 ];
+const SCRUBBER_ACTS = STORY_ACTS.map(({id, label, numeral}) => ({id, label, numeral}));
 const MODE_ACT: Record<WorkbenchMode, string> = {
   work_completed: 'asset',
   ranking: 'asset',
@@ -937,6 +939,7 @@ const MODE_ACT: Record<WorkbenchMode, string> = {
   mine_planning: 'value',
   comparison: 'value',
 };
+const SCRUBBER_STEPS = STORY_STEPS.map(step => ({label: step.label, actId: MODE_ACT[step.mode]}));
 function actIndexForMode(mode: WorkbenchMode) {
   return Math.max(0, STORY_ACTS.findIndex((a) => a.id === MODE_ACT[mode]));
 }
@@ -5968,6 +5971,7 @@ export default function TangaDeckWorkbench() {
       data-testid="tanga-deck-workbench"
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
+      {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
       {isCinemaMode && <TangaCinemaLayer mode={activeMode} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
@@ -6562,80 +6566,6 @@ export default function TangaDeckWorkbench() {
         <p className="tanga-deck__planning-note">Conceptual study visual · not an engineered or permitted design</p>
       )}
       <nav className="tanga-deck__pager" aria-label="Deck navigation">
-        {!isExploreMode && !isCoverScene && (
-          <progress className="tanga-deck__chapter-progress" value={activeStoryIndex + 1} max={STORY_STEPS.length} aria-label="Chapter progress" />
-        )}
-        <button
-          type="button"
-          className="tanga-deck__pager-btn"
-          onClick={handleManualPrev}
-          disabled={isFirstStory}
-          aria-label="Previous scene"
-          title="Previous  (←)"
-        >
-          <ChevronLeft size={20} strokeWidth={2.4} />
-        </button>
-        <div className="tanga-deck__pager-status" aria-live="polite">
-          <span className="tanga-deck__pager-label">
-            {STORY_WAYPOINTS[activeWaypointIndex]?.label ?? 'Story'}
-          </span>
-          <button
-            type="button"
-            ref={sceneIndexTriggerRef}
-            className="tanga-deck__pager-count"
-            onClick={toggleIndex}
-            aria-expanded={isIndexOpen}
-            aria-label="Jump to a scene"
-            title="All scenes  (G)"
-          >
-            {String(activeStoryIndex + 1).padStart(2, '0')}
-            {activeShots.length > 1 ? `.${activeShotIndex + 1}` : ''} / {String(STORY_STEPS.length).padStart(2, '0')}
-          </button>
-          <nav
-            className="tanga-deck__pager-dots tanga-deck__story-waypoints"
-            aria-label="Story waypoints"
-            style={{'--pager-progress': STORY_WAYPOINTS.length > 1 ? activeWaypointIndex / (STORY_WAYPOINTS.length - 1) : 0} as any}
-          >
-            {STORY_WAYPOINTS.map((waypoint, i) => (
-              <button
-                key={waypoint.id}
-                type="button"
-                aria-current={i === activeWaypointIndex ? 'step' : undefined}
-                aria-label={`Waypoint ${i + 1} of ${STORY_WAYPOINTS.length}: ${waypoint.label}`}
-                title={`${i + 1} · ${waypoint.label}`}
-                className={classNames(
-                  'tanga-deck__pager-dot',
-                  i === activeWaypointIndex && 'is-active',
-                  i < activeWaypointIndex && 'is-seen'
-                )}
-                onClick={() => {
-                  setIsAutoplay(false);
-                  setIsExecutiveTour(false);
-                  goToStoryIndex(STORY_STEPS.findIndex(step => step.mode === waypoint.entryMode));
-                }}
-                onKeyDown={event => {
-                  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button') ?? []);
-                  const next = (i + (event.key === 'ArrowRight' ? 1 : -1) + STORY_WAYPOINTS.length) % STORY_WAYPOINTS.length;
-                  buttons[next]?.focus();
-                  buttons[next]?.click();
-                }}
-              />
-            ))}
-          </nav>
-        </div>
-        <button
-          type="button"
-          className="tanga-deck__pager-btn tanga-deck__pager-btn--next"
-          onClick={handleManualNext}
-          disabled={isLastStory}
-          aria-label={activeShots[activeShotIndex + 1] ? `Next view: ${activeShots[activeShotIndex + 1].label}` : isLastStory ? 'Story complete' : `Next chapter: ${STORY_STEPS[activeStoryIndex + 1]?.label ?? 'project story'}`}
-          title={`${activeShots[activeShotIndex + 1] ? `Next view · ${activeShots[activeShotIndex + 1].label}` : isLastStory ? 'Story complete' : `Next chapter · ${STORY_STEPS[activeStoryIndex + 1]?.label ?? 'project story'}`}  (→)`}
-        >
-          <ChevronRight size={20} strokeWidth={2.4} />
-        </button>
         <span className="tanga-deck__pager-divider" aria-hidden="true" />
         <div className="tanga-deck__autoplay-group">
           <details className="tanga-tour-picker" onBlur={event => {
