@@ -3,10 +3,10 @@
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-scrubber, .tanga-hexwipe, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+  .tanga-cinema, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
 ) { display: none !important; }
 
-.tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas) { display: none !important; }
+.tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
 .tanga-deck--cinema .tanga-deck__title > p,
 .tanga-deck--cinema .tanga-deck__title > .tanga-deck__facts,
 .tanga-deck--cinema .tanga-deck__title > .tanga-deck__route-readout { display: none; }
@@ -76,7 +76,7 @@
 
 /* Map engine (MapLibre/deck.gl) shares the grade: greens -40% sat, cooler
    shadows via contrast, plus the same grain. The Three stack does this in-shader. */
-.tanga-deck.tanga-deck--cinema .tanga-deck__deck-stage canvas { filter: saturate(.78) contrast(1.06) brightness(.96); }
+.tanga-deck.tanga-deck--cinema .tanga-deck__deck-stage canvas { filter: saturate(.8) contrast(1.05) brightness(1.22); }
 .tanga-deck.tanga-deck--cinema::before { content: ''; position: absolute; inset: 0; z-index: 21; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 .tanga-deck.tanga-deck--cinema:has(.tanga-three.is-visible)::before { display: none; } /* Three already grains in-shader */
@@ -119,3 +119,22 @@
   .tanga-deck.tanga-deck--cinema .tanga-deck__title { bottom: 11vh; }
 }
 .tanga-deck--kiosk.tanga-deck--cinema:has(.tanga-scrubber[data-awake='false']) { cursor: none; }
+
+/* Work completed: the source evidence photo runs full-bleed behind the title. */
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage {
+  position: absolute !important; inset: 0 !important; z-index: 5 !important; width: auto !important; height: auto !important; min-height: 0 !important;
+  transform: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--base, #0B0D10) !important;
+}
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage img { width: 100%; height: 100%; padding: 0; object-fit: cover; }
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage.is-figure img { padding: 6vh 6vw 14vh; object-fit: contain; background: var(--base, #0B0D10); }
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage__shade { bottom: 0 !important; background: linear-gradient(0deg, rgba(11,13,16,.88), rgba(11,13,16,.2) 45%, rgba(11,13,16,.1)) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage > :is(.tanga-milestone-stage__caption, .tanga-milestone-stage__selector, .tanga-milestone-stage__tag) { display: none !important; }
+
+/* Map engine chapters: lighter vignette + shade so the globe/terrain does not read black. */
+.tanga-deck.tanga-deck--cinema:not(:has(.tanga-three.is-visible))::after { background: radial-gradient(ellipse 90% 85% at 50% 48%, transparent 55%, rgba(11,13,16,.35) 82%, rgba(11,13,16,.7) 100%); }
+.tanga-deck.tanga-deck--cinema:not(:has(.tanga-three.is-visible)) .tanga-deck__shade { opacity: .3; }
+
+/* Metallurgy: the plant scene is the hero; strip its panels and let the canvas fill the stage. */
+.tanga-deck.tanga-deck--cinema .tanga-three > .tanga-process-exhibit { display: block !important; position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; padding: 0 !important; margin: 0 !important; transform: none !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: hidden; }
+.tanga-deck.tanga-deck--cinema .tanga-process-exhibit :is(.tanga-factory-header, .tanga-process-stage-strip, .tanga-factory-footer, .tanga-factory-inspector, .tanga-process-caption) { display: none !important; }
+.tanga-deck.tanga-deck--cinema .tanga-process-exhibit :is(.tanga-factory-body, .tanga-process-scene, .tanga-process-canvas) { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }

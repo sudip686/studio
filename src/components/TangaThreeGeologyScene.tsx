@@ -1066,10 +1066,9 @@ function terrainOpacityForView(mode: GeologyMode, view: SurfaceCameraView) {
 
   // The default three-quarter view, where most of the deck is presented.
   if (mode === 'subsurface') return 0.28;
-  // The drilling chapter opens like a satellite map. Its recorded holes sit
-  // just beneath the near-opaque surface; the opacity control remains
-  // available when viewers want to inspect the traces more directly.
-  if (mode === 'drillholes') return 0.92;
+  // The drilling chapter opens like a satellite map, with the surface translucent
+  // enough (0.5) for the recorded holes beneath it to read.
+  if (mode === 'drillholes') return 0.5;
   if (mode === 'resource') return 0.32;
 if (mode === 'mine_planning') return 1;
   return 1;
@@ -1175,7 +1174,7 @@ function cameraShotForMode(mode: GeologyMode, lowCamera: boolean): CameraShot {
     // opening at the near-horizon angle used by the earlier low oblique shot.
     return makeCameraShot(
       new THREE.Vector3(-4200, 5100, 5700),
-      new THREE.Vector3(-1750, 2800, 3020),
+      new THREE.Vector3(-700, 650, 1150),
       new THREE.Vector3(100, -125, -90),
       {fov: 42, lift: 240, drift: new THREE.Vector3(18, 5, 14), yawDrift: 0.005, flySeconds: 3.6}
     );
@@ -4623,7 +4622,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       resourceDrillOrder.forEach((segment, index) => {
         const start = registeredDrillPoint(segment, 'from', terrainResources, drillSurfaceOffsets);
         const end = registeredDrillPoint(segment, 'to', terrainResources, drillSurfaceOffsets);
-        makeDrillTubeMatrix(start, end, tubeMatrix, mode === 'resource' ? 1.85 : 2.15);
+        makeDrillTubeMatrix(start, end, tubeMatrix, mode === 'resource' ? 1.85 : mode === 'drillholes' ? 6 : 2.15);
         traceMesh.setMatrixAt(index, tubeMatrix);
       });
       if(mode==='resource')traceMesh.count=0;
@@ -4700,7 +4699,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         segments.forEach((segment, index) => {
           const start = registeredDrillPoint(segment, 'from', terrainResources, drillSurfaceOffsets);
           const end = registeredDrillPoint(segment, 'to', terrainResources, drillSurfaceOffsets);
-          const radius = bin.key === 'very-high' ? 8.8 : bin.key === 'high' ? 7.4 : bin.key === 'medium' ? 6.1 : 4.8;
+          const radius = (bin.key === 'very-high' ? 8.8 : bin.key === 'high' ? 7.4 : bin.key === 'medium' ? 6.1 : 4.8) * (mode === 'drillholes' ? 2.2 : 1);
           makeDrillTubeMatrix(start, end, tubeMatrix, radius);
           mesh.setMatrixAt(index, tubeMatrix);
         });

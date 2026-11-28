@@ -30,13 +30,14 @@ function CountUp({value}: {value: string}) {
   return <>{shown}</>;
 }
 
-export default function TangaCinemaLayer({mode, step, total, onInspect}: {
+export default function TangaCinemaLayer({mode, shot, step, total, onInspect}: {
   mode: string;
+  shot?: string;
   step: number;
   total: number;
   onInspect: () => void;
 }) {
-  const hero = CINEMA_HERO[mode];
+  const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
   const [sound, setSound] = useState(ambientSoundOn);
   useEffect(() => {
@@ -45,8 +46,8 @@ export default function TangaCinemaLayer({mode, step, total, onInspect}: {
     return () => window.removeEventListener('tanga:sound', sync);
   }, []);
   return <div className="tanga-cinema" data-mode={mode}>
-    <TangaChapterFx mode={mode}/>
-    {hero && <div key={mode} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
+    <TangaChapterFx mode={mode} shot={shot}/>
+    {hero && <div key={`${mode}/${shot ?? ''}`} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
       {hero.value && <p className="tanga-cinema__number"><span><CountUp value={hero.value}/></span>{hero.unit && <small>{hero.unit}</small>}</p>}
       {hero.caption && <p className="tanga-cinema__caption">{hero.caption}</p>}
       {hero.tag && <p className="tanga-cinema__tag" data-tag={hero.tag}>{hero.tag}</p>}

@@ -1549,6 +1549,10 @@ function modeSummary(mode: WorkbenchMode, routeTarget: RouteTarget, focus: Resou
 }
 
 function modeHeadline(mode: WorkbenchMode, focus: ResourceFocus, tangaInserted: boolean) {
+  if (mode === 'tanzania') return 'Place it on the map';
+  if (mode === 'topography') return 'Read the landscape';
+  if (mode === 'drillholes') return 'Drillholes';
+  if (mode === 'accessibility') return 'Connect to the port';
   if (mode === 'ranking') return tangaInserted ? 'Tanga Joins The Field' : 'Graphite Peer Field';
   if (mode === 'resource') return `${resourceFocusLabel(focus)} Blocks`;
   if (mode === 'subsurface') return 'Inside Earth';
@@ -6011,7 +6015,7 @@ export default function TangaDeckWorkbench() {
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
-      {isCinemaMode && <TangaCinemaLayer mode={activeMode} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode}/>}
+      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>
