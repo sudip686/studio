@@ -57,13 +57,14 @@
 .tanga-scrubber__act { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .tanga-scrubber__act-label { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .55; }
 .tanga-scrubber__ticks { display: flex; gap: 4px; }
-.tanga-scrubber__tick { position: relative; width: 22px; height: 22px; padding: 0; background: transparent; border: 0; cursor: pointer; }
-.tanga-scrubber__tick::before { content: ''; position: absolute; left: 3px; right: 3px; top: 10px; height: 2px; background: rgba(230,225,216,.3); transition: background .2s, height .2s, top .2s; }
+/* 32px hit area; the negative margin keeps the 22px visual rhythm and the line is re-centred inside the larger box. */
+.tanga-scrubber__tick { position: relative; width: 32px; height: 32px; margin: -5px; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.tanga-scrubber__tick::before { content: ''; position: absolute; left: 8px; right: 8px; top: 15px; height: 2px; background: rgba(230,225,216,.3); transition: background .2s, height .2s, top .2s; }
 .tanga-scrubber__tick[data-state='done']::before { background: rgba(230,225,216,.75); }
-.tanga-scrubber__tick[data-state='active']::before { top: 8px; height: 6px; background: #e6e1d8; }
+.tanga-scrubber__tick[data-state='active']::before { top: 13px; height: 6px; background: #e6e1d8; }
 .tanga-scrubber__tick:hover::before, .tanga-scrubber__tick:focus-visible::before { background: #fff; }
 .tanga-scrubber__tick:focus-visible { outline: 1px solid #e6e1d8; outline-offset: 1px; }
-.tanga-scrubber__tip { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; font-size: 11px; letter-spacing: .08em; background: rgba(11,13,16,.88); border: 1px solid rgba(230,225,216,.2); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.tanga-scrubber__tip { position: absolute; bottom: 31px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; font-size: 11px; letter-spacing: .08em; background: rgba(11,13,16,.88); border: 1px solid rgba(230,225,216,.2); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .tanga-scrubber__tick:hover .tanga-scrubber__tip, .tanga-scrubber__tick:focus-visible .tanga-scrubber__tip, .tanga-scrubber__tick[data-state='active'] .tanga-scrubber__tip { opacity: 1; }
 .tanga-scrubber__tick[data-state='active'] .tanga-scrubber__tip { opacity: 0; }
 .tanga-scrubber__tick[data-state='active']:hover .tanga-scrubber__tip { opacity: 1; }
@@ -243,3 +244,11 @@
 .tanga-deck:not(.tanga-deck--cinema) .tanga-transparency__toggle { width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; text-align: left; font: 600 12px Inter, sans-serif; cursor: pointer; }
 .tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders { position: static; min-width: 0; padding: 4px 0 0; gap: 6px; border: 0; background: none; display: grid; }
 .tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders label { grid-template-columns: 68px minmax(0, 1fr) 36px; gap: 8px; font-size: 10px; }
+
+/* Right Inspect panel: capped at 55vh with internal scroll. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-story-panel { max-height: min(55vh, calc(100svh - 200px)) !important; overflow-y: auto !important; overscroll-behavior: contain; }
+/* The datum note is collapsed by default; the text is unchanged. */
+.tanga-story-datum-note--collapsible > summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
+.tanga-story-datum-note--collapsible[open] > summary { margin-bottom: 6px; }
+/* Icon-only affordances keep a 32px minimum hit area. The compass is decorative at 62-74px today; this guards narrower layouts. */
+.tanga-deck__compass, .tanga-compass { min-width: 32px; min-height: 32px; }
