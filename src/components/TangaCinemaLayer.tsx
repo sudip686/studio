@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {DECK_LAYERS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
 import {CINEMA_HERO} from '@/lib/deck/cinema-hero';
 import {cameraEase} from '@/lib/deck/presentation-motion';
@@ -32,7 +32,8 @@ function CountUp({value}: {value: string}) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [value]);
-  return <>{shown}</>;
+  // The invisible final value fixes the width, so the lockup (and the title beside it) never reflows while counting.
+  return <span className="tanga-countup"><i aria-hidden="true">{value}</i><b>{shown}</b></span>;
 }
 
 export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote}: {
@@ -50,6 +51,19 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
   const [sound, setSound] = useState(ambientSoundOn);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  // Publish the hero width so the title can keep a 24px gap from it.
+  useEffect(() => {
+    const element = heroRef.current;
+    const root = element?.closest<HTMLElement>('.tanga-deck') ?? document.querySelector<HTMLElement>('.tanga-deck');
+    if (!root) return;
+    if (!element) { root.style.removeProperty('--cinema-hero-w'); return; }
+    const publish = () => root.style.setProperty('--cinema-hero-w', `${Math.ceil(element.getBoundingClientRect().width)}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => { observer.disconnect(); root.style.removeProperty('--cinema-hero-w'); };
+  }, [mode, shot, hero?.value, hero?.caption]);
   const [hintOn, setHintOn] = useState(false);
   const [transparencyOpen, setTransparencyOpen] = useState(false);
   useEffect(() => {
@@ -66,7 +80,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   }, []);
   return <div className="tanga-cinema" data-mode={mode}>
     <TangaChapterFx mode={mode} shot={shot}/>
-    {hero && <div key={`${mode}/${shot ?? ''}`} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
+    {hero && <div key={`${mode}/${shot ?? ''}`} ref={heroRef} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
       {hero.value && <p className="tanga-cinema__number"><span><CountUp value={hero.value}/></span>{hero.unit && <small>{hero.unit}</small>}</p>}
       {hero.caption && <p className="tanga-cinema__caption">{hero.caption}</p>}
       {heroNote && <p className="tanga-cinema__caption tanga-cinema__note">{heroNote}</p>}

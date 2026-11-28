@@ -39,7 +39,7 @@
 .tanga-deck.tanga-deck--cinema .tanga-deck__title {
   display: block !important; position: absolute !important; z-index: 30; pointer-events: none;
   left: var(--cinema-margin) !important; right: auto !important; top: auto !important; bottom: var(--cinema-bottom) !important;
-  width: min(62vw, 880px) !important; max-width: min(62vw, 880px) !important; padding: 0 !important; transform: none; translate: none;
+  width: min(62vw, 880px, calc(100vw - 2 * var(--cinema-margin) - var(--cinema-hero-w, 0px) - 24px)) !important; max-width: min(62vw, 880px, calc(100vw - 2 * var(--cinema-margin) - var(--cinema-hero-w, 0px) - 24px)) !important; padding: 0 !important; transform: none; translate: none;
 }
 .tanga-deck.tanga-deck--cinema .tanga-deck__title::before { content: ''; position: absolute; z-index: -1; inset: -20px -20px -20px calc(-1 * var(--cinema-margin));
   background: linear-gradient(90deg, rgba(11,13,16,.82), rgba(11,13,16,.55) 60%, transparent); }
@@ -165,3 +165,9 @@
 
 /* Title: always left-aligned and left-anchored, however it wraps. */
 .tanga-deck.tanga-deck--cinema .tanga-deck__title, .tanga-deck.tanga-deck--cinema .tanga-deck__title > * { text-align: left !important; justify-items: start; }
+
+.tanga-countup { position: relative; display: inline-block; }
+.tanga-countup i { visibility: hidden; font-style: normal; }
+.tanga-countup b { position: absolute; right: 0; top: 0; font-weight: inherit; }
+.tanga-cinema__hero { width: max-content; max-width: none; }
+.tanga-cinema__number { white-space: nowrap; }
