@@ -6015,7 +6015,7 @@ export default function TangaDeckWorkbench() {
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
-      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity}/>}
+      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity} heroNote={activeMode === 'accessibility' && routeTarget === 'port' ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}` : undefined}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>

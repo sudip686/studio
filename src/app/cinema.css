@@ -157,3 +157,8 @@
 /* Subsurface (host rock): soft falloff around the terrain slab instead of a hard cut to black. */
 .tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface { background: radial-gradient(ellipse 80% 70% at 52% 44%, #1b2025 0%, var(--base, #0B0D10) 72%) !important; }
 .tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface .tanga-three__canvas { background: transparent !important; -webkit-mask-image: radial-gradient(ellipse 66% 62% at 52% 44%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 66% 62% at 52% 44%, #000 52%, transparent 100%); }
+
+/* Hero captions wrap instead of widening the lockup, so the number stays clear of map markers. */
+.tanga-cinema__hero { max-width: 340px; margin-left: auto; }
+.tanga-cinema__caption { max-width: 320px; margin-left: auto; line-height: 1.4; }
+.tanga-cinema__note { margin-top: .35em; opacity: .6; }

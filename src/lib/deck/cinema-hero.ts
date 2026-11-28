@@ -14,7 +14,8 @@ export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
   ranking: {tanga: true, value: '#5', caption: 'Tanga slot after Indicated MRE'},
   tanzania: {value: '72', unit: 'km', caption: 'to Tanga Port'},
   topography: {value: '0.66', unit: 'm', caption: 'Source spacing · Aug 2025 aerial DTM'},
-  accessibility: {value: '57.1', unit: 'km', caption: 'Hale hydro, direct'},
+  // Project-stated distance to Tanga Port (same figure as chapter 02). The mapped road geometry is appended at runtime.
+  accessibility: {value: '72', unit: 'km', caption: 'Project to Tanga Port · project-stated'},
   drillholes: {value: '100', caption: 'Diamond holes'},
   resource: {tanga: true, value: '148', unit: 'Mt', caption: '@ 4.94% TGC', tag: 'Indicated'},
   mine_planning: {tag: 'Conceptual'},

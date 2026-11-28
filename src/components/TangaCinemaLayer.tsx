@@ -35,7 +35,7 @@ function CountUp({value}: {value: string}) {
   return <>{shown}</>;
 }
 
-export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity}: {
+export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote}: {
   mode: string;
   shot?: string;
   step: number;
@@ -44,6 +44,8 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   /** Present only on 3D chapters: enables the transparency controls. */
   layers?: DeckLayerSettings;
   onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
+  /** Extra source-basis line under the hero caption (e.g. mapped road length). */
+  heroNote?: string;
 }) {
   const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
@@ -67,6 +69,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     {hero && <div key={`${mode}/${shot ?? ''}`} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
       {hero.value && <p className="tanga-cinema__number"><span><CountUp value={hero.value}/></span>{hero.unit && <small>{hero.unit}</small>}</p>}
       {hero.caption && <p className="tanga-cinema__caption">{hero.caption}</p>}
+      {heroNote && <p className="tanga-cinema__caption tanga-cinema__note">{heroNote}</p>}
       {hero.tag && <p className="tanga-cinema__tag" data-tag={hero.tag}>{hero.tag}</p>}
     </div>}
     <p className="tanga-cinema__hint" data-on={hintOn} aria-hidden="true">I inspect · ← → move · M sound</p>
