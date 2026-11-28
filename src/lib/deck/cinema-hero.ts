@@ -1,0 +1,20 @@
+// Hero numbers and evidence tags for Cinema mode. Every figure is lifted from
+// the sourced SLIDE_FACTS / resource statements in TangaDeckWorkbench — do not
+// hand-type new numbers here.
+export type CinemaHero = {
+  readonly value?: string;
+  readonly unit?: string;
+  readonly caption?: string;
+  readonly tag?: 'Conceptual' | 'Illustrative' | 'Indicated';
+};
+
+export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
+  ranking: {value: '#5', caption: 'Tanga slot after Indicated MRE'},
+  tanzania: {value: '72', unit: 'km', caption: 'to Tanga Port'},
+  topography: {value: '0.66', unit: 'm', caption: 'Source spacing · Aug 2025 aerial DTM'},
+  accessibility: {value: '57.1', unit: 'km', caption: 'Hale hydro, direct'},
+  drillholes: {value: '100', caption: 'Diamond holes'},
+  resource: {value: '148', unit: 'Mt', caption: '@ 4.94% TGC', tag: 'Indicated'},
+  mine_planning: {tag: 'Conceptual'},
+  metallurgy: {tag: 'Illustrative'},
+};

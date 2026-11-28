@@ -1,0 +1,31 @@
+/* Cinema / Inspect mode. Default (Cinema): title + hero number + hairline
+   progress only. Inspect (key I) restores the existing panels. Loaded last. */
+.tanga-deck--cinema > *:not(
+  .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
+  .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
+  .tanga-cinema, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+) { display: none !important; }
+
+.tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas) { display: none !important; }
+.tanga-deck--cinema .tanga-deck__title { max-width: min(62vw, 880px); left: 6vw; bottom: 22vh; top: auto; }
+.tanga-deck--cinema .tanga-deck__title > p,
+.tanga-deck--cinema .tanga-deck__title > .tanga-deck__facts,
+.tanga-deck--cinema .tanga-deck__title > .tanga-deck__route-readout { display: none; }
+.tanga-deck--cinema .tanga-deck__title h1 { font-size: clamp(40px, 5vw, 72px); line-height: 1.02; }
+
+.tanga-cinema { position: absolute; inset: 0; z-index: 30; pointer-events: none; color: #e6e1d8; }
+.tanga-cinema__hero { position: absolute; right: 6vw; bottom: 18vh; text-align: right; animation: tanga-cinema-in .9s ease both; }
+.tanga-cinema__number { margin: 0; font-size: clamp(72px, 11vw, 160px); line-height: .9; font-weight: 600; letter-spacing: -.02em; }
+.tanga-cinema__number small { margin-left: .15em; font-size: .35em; font-weight: 400; opacity: .7; }
+.tanga-cinema__caption, .tanga-cinema__tag { margin: .6em 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.tanga-cinema__tag { display: inline-block; padding: .3em .8em; border: 1px solid currentColor; border-radius: 2px; opacity: 1; }
+.tanga-cinema__inspect { position: absolute; right: 24px; top: 20px; pointer-events: auto; padding: 8px 14px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: inherit; background: transparent; border: 1px solid rgba(230,225,216,.25); border-radius: 2px; cursor: pointer; opacity: .55; transition: opacity .2s; }
+.tanga-cinema__inspect:hover, .tanga-cinema__inspect:focus-visible { opacity: 1; }
+.tanga-cinema__inspect kbd { margin-left: 6px; font: inherit; opacity: .6; }
+.tanga-cinema__progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(230,225,216,.12); }
+.tanga-cinema__progress i { display: block; height: 100%; background: rgba(230,225,216,.85); transform-origin: left; transition: transform .6s ease; }
+@keyframes tanga-cinema-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tanga-cinema__hero { animation: none; } .tanga-cinema__progress i { transition: none; } }
+
+/* hud.css hides the title globally; Cinema owns it. */
+.tanga-deck.tanga-deck--cinema .tanga-deck__title { display: block !important; position: absolute; left: 6vw; right: auto; top: auto; bottom: 18vh; width: min(62vw, 880px); transform: none; translate: none; z-index: 30; pointer-events: none; text-shadow: 0 2px 24px rgba(11,13,16,.7); }

@@ -31,6 +31,7 @@ import {TangaChapterStoryPanel, TangaEvidenceDrawer, TangaMilestoneStage} from '
 import TangaPeerBenchmark from './TangaPeerBenchmark';
 import TangaStoryCue from './TangaStoryCue';
 import TangaCinematicChrome from './TangaCinematicChrome';
+import TangaCinemaLayer from './TangaCinemaLayer';
 import TangaGeologyMapStage, {type GeologyUnitSelection} from './TangaGeologyMapStage';
 import {DEVELOPMENT_SITE, type DevelopmentView} from '@/data/tanga-development';
 import {TANGA_STORY, EXECUTIVE_STORY_SECONDS} from '@/data/tanga-story';
@@ -2297,6 +2298,8 @@ function buildingHeight(feature: any) {
 export default function TangaDeckWorkbench() {
   const [activeMode, setActiveMode] = useState<WorkbenchMode>(DEFAULT_MODE);
   const [isExploreMode, setExploreMode] = useState(false);
+  const [isInspectMode, setIsInspectMode] = useState(false);
+  const toggleInspectMode = useCallback(() => setIsInspectMode(prev => !prev), []);
   const [activeShotIndex, setActiveShotIndex] = useState(0);
   const [layerSettings, setLayerSettings] = useState<DeckLayerSettings>(DEFAULT_LAYER_SETTINGS);
   const restoredLayerSettingsRef = useRef<WorkbenchMode|null>(null);
@@ -5005,6 +5008,7 @@ export default function TangaDeckWorkbench() {
   }, [flyTo]);
   const showCover = activeStoryIndex === 0 && !coverDismissed && storyHeroState !== 'complete' && storyHeroState !== 'dismissed';
   const isCoverScene = showCover;
+  const isCinemaMode = !isInspectMode && !isExploreMode && !isCoverScene && !storyHeroVisible;
   const closingArcScreen = useMemo(() => {
     if (activeMode !== 'comparison' || isExploreMode || isCoverScene) return null;
     const map = mapInstance;
@@ -5831,6 +5835,7 @@ export default function TangaDeckWorkbench() {
       }
 
       // Presenter modes
+      if (key === 'i' || key === 'I') { event.preventDefault(); toggleInspectMode(); return; }
       if (key === 'f' || key === 'F') { event.preventDefault(); toggleFullscreen(); return; }
       if (key === 'b' || key === 'B' || key === '.') { event.preventDefault(); toggleBlackout(); return; }
       if (key === 's' || key === 'S') { event.preventDefault(); toggleNotes(); return; }
@@ -5854,7 +5859,7 @@ export default function TangaDeckWorkbench() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
+  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, toggleInspectMode, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
 
 
   const getTooltip = useCallback(({object, layer}: any) => {
@@ -5935,6 +5940,7 @@ export default function TangaDeckWorkbench() {
         isNotesOpen && 'tanga-deck--notes-open',
         isInspectorOpen && 'tanga-deck--inspector-open',
         isCoverScene && 'tanga-deck--cover',
+        isCinemaMode && 'tanga-deck--cinema',
         isAutoplay && 'tanga-deck--autoplay',
         brightRoom && 'tanga-deck--bright-room'
       )}
@@ -5962,6 +5968,7 @@ export default function TangaDeckWorkbench() {
       data-testid="tanga-deck-workbench"
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
+      {isCinemaMode && <TangaCinemaLayer mode={activeMode} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>
