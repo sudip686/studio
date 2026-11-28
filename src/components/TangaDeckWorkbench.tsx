@@ -33,6 +33,8 @@ import TangaStoryCue from './TangaStoryCue';
 import TangaCinematicChrome from './TangaCinematicChrome';
 import TangaCinemaLayer from './TangaCinemaLayer';
 import TangaScrubber from './TangaScrubber';
+import TangaHexWipe from './TangaHexWipe';
+import TangaFlakeFlight from './TangaFlakeFlight';
 import TangaGeologyMapStage, {type GeologyUnitSelection} from './TangaGeologyMapStage';
 import {DEVELOPMENT_SITE, type DevelopmentView} from '@/data/tanga-development';
 import {TANGA_STORY, EXECUTIVE_STORY_SECONDS} from '@/data/tanga-story';
@@ -803,6 +805,11 @@ const MODE_PROMPT_HINTS: Record<WorkbenchMode, string[]> = {
 // resource model, the metallurgy testwork before the metallurgy reveal, and the
 // battery-anode value story before the closing peer comparison.
 const INFO_BEFORE: Partial<Record<WorkbenchMode, InfoSlideId>> = {};
+
+// Modes rendered by the Three engine; every other mode is the map engine.
+const THREE_ENGINE_MODES: ReadonlyArray<WorkbenchMode> = ['topography', 'drillholes', 'subsurface', 'resource', 'mine_planning'];
+const HEX_WIPE_MS = 900;
+const crossesEngines = (from: WorkbenchMode, to: WorkbenchMode) => THREE_ENGINE_MODES.includes(from) !== THREE_ENGINE_MODES.includes(to);
 
 const STORY_STEPS: StoryStep[] = [
   {mode: 'project', act: '01', label: 'Meet Tanga', command: 'show project area', tone: '#c7551b'},
@@ -2303,6 +2310,8 @@ export default function TangaDeckWorkbench() {
   const [isExploreMode, setExploreMode] = useState(false);
   const [isInspectMode, setIsInspectMode] = useState(false);
   const toggleInspectMode = useCallback(() => setIsInspectMode(prev => !prev), []);
+  const [isBookendOpen, setIsBookendOpen] = useState(false);
+  const closeBookend = useCallback(() => setIsBookendOpen(false), []);
   const [activeShotIndex, setActiveShotIndex] = useState(0);
   const [layerSettings, setLayerSettings] = useState<DeckLayerSettings>(DEFAULT_LAYER_SETTINGS);
   const restoredLayerSettingsRef = useRef<WorkbenchMode|null>(null);
@@ -3678,7 +3687,7 @@ export default function TangaDeckWorkbench() {
 
     const timeout = window.setTimeout(() => {
       setSceneTransition((current) => current.key === nextKey ? {...current, active: false} : current);
-    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650);
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : crossesEngines(previousMode, activeMode) ? HEX_WIPE_MS : 650);
 
     return () => window.clearTimeout(timeout);
   }, [activeMode, resourceFocus, resourceHasBeenShown, routeTarget, threeVisible]);
@@ -5667,6 +5676,7 @@ export default function TangaDeckWorkbench() {
     const nextMode = STORY_STEPS[activeStoryIndex + 1]?.mode;
     const info = nextMode ? INFO_BEFORE[nextMode] : undefined;
     if (info) { setPendingInfo(info); return; }
+    if (!nextMode) { setIsBookendOpen(true); return; }
     goToStoryIndex(activeStoryIndex + 1);
   }, [goToStoryIndex, activeStoryIndex, pendingInfo, activeShotIndex, activeShots.length, activeMode, applyStoryShot]);
 
@@ -6143,6 +6153,8 @@ export default function TangaDeckWorkbench() {
         onError={() => setStoryHeroState('error')}
       />
 
+      {sceneTransition.active && crossesEngines(sceneTransition.fromMode, sceneTransition.toMode) && <TangaHexWipe wipeKey={sceneTransition.key} durationMs={HEX_WIPE_MS}/>}
+      {isBookendOpen && <TangaFlakeFlight direction="close" durationMs={6000} onDone={closeBookend}/>}
       {sceneTransition.active && (
         <div
           key={sceneTransition.key}

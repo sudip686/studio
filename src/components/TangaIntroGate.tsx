@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react';
 import {assetUrl} from '@/lib/asset-url';
+import TangaFlakeFlight from './TangaFlakeFlight';
 
 // Large media lives on Cloudflare R2 (NEXT_PUBLIC_ASSET_BASE_URL) in
 // production and /public locally. Videos are gitignored — never in the bundle.
@@ -29,6 +30,8 @@ export default function TangaIntroGate({children}: TangaIntroGateProps) {
   const [activeRoute, setActiveRoute] = useState('');
   const [routeHydrated, setRouteHydrated] = useState(false);
   const [deepLinked, setDeepLinked] = useState(false);
+  // Cold open: graphite flake orbit + dive before the Tanga film. Skipped for reduced motion.
+  const [flakeDone, setFlakeDone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
   const completeIntro = () => {
     if (finishTimerRef.current !== null) return;
@@ -77,7 +80,7 @@ export default function TangaIntroGate({children}: TangaIntroGateProps) {
   }, []);
 
   useEffect(() => {
-    if (introState !== 'playing') return;
+    if (introState !== 'playing' || !flakeDone) return;
 
     const video = videoRef.current;
     if (!video) return;
@@ -98,7 +101,7 @@ export default function TangaIntroGate({children}: TangaIntroGateProps) {
     if (playPromise) {
       playPromise.catch(() => setIntroState('blocked'));
     }
-  }, [introState]);
+  }, [introState, flakeDone]);
 
   useEffect(() => {
     return () => {
@@ -132,9 +135,11 @@ export default function TangaIntroGate({children}: TangaIntroGateProps) {
   const isBlocked = introState === 'blocked';
   const showFallback = videoUnavailable;
   const showOverlayCopy = true;
+  const showFlake = introState === 'playing' && !flakeDone;
 
   return (
     <>
+      {showFlake && <TangaFlakeFlight direction="open" onDone={() => setFlakeDone(true)}/>}
       <div className={showIntro ? 'tanga-intro-app is-preloading' : 'tanga-intro-app'} data-intro-complete={!deepLinked&&(introState==='finishing'||introState==='done')?'true':undefined}>
         {children}
       </div>

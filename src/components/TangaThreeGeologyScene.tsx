@@ -1107,7 +1107,7 @@ function makeCameraShot(
     fov: options.fov,
     drift: options.drift,
     yawDrift: options.yawDrift,
-    flySeconds: options.flySeconds,
+    flySeconds: Math.min(4, Math.max(2.5, options.flySeconds)),
   };
 }
 
