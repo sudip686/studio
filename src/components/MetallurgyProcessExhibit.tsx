@@ -19,6 +19,7 @@ import {createPostStack, type PostStack} from '@/lib/deck/post-stack';
 // Cinema look: dark blueprint ground, cool rim light, emissive cyan edges with bloom.
 const BLUEPRINT_BG = new THREE.Color('#05080b');
 const BLUEPRINT_EDGE = 0x6fe0ff;
+const BLUEPRINT_TINT = new THREE.Color(0x10202a);
 
 const PROCESS = [
   {id: 'feed', title: 'Feed & crushing', short: 'Feed', point: [-44, 8, -8] as const, hasRoof: true, input: 'Mine feed', output: 'Prepared feed', description: 'Receive and crush conceptual mine feed, then carry prepared material toward milling.', motion: 'Feed advances on the receiving conveyor.', basis: 'IMO Appendix D · A.1: laboratory stage crushing and sample splitting. Conveyor, industrial equipment and layout are conceptual.'},
@@ -175,8 +176,35 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
         mesh.add(line);
       });
     }
+    // Light concrete (the plant pad and slabs) blows out under bloom; hold it to a dark blueprint tone.
+    const concreteStates: Array<{material: THREE.MeshStandardMaterial; color: THREE.Color; emissive: THREE.Color; roughness: number}> = [];
+    function collectConcrete() {
+      const seen = new Set<THREE.Material>();
+      const consider = (mesh: THREE.Mesh) => {
+        const material = mesh.material;
+        if (Array.isArray(material) || seen.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return;
+        seen.add(material);
+        concreteStates.push({material, color: material.color.clone(), emissive: material.emissive.clone(), roughness: material.roughness});
+      };
+      const pad = plant.getObjectByName('Plant pad') as THREE.Mesh | undefined;
+      if (pad?.isMesh) consider(pad);
+      // Every other light surface (cladding, roofs, slabs) would also blow out under bloom.
+      plant.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material) || mesh.userData.blueprintEdge) return;
+        const material = mesh.material as THREE.MeshStandardMaterial;
+        const lum = material.color ? (material.color.r + material.color.g + material.color.b) / 3 : 0;
+        if (lum > .3) consider(mesh);
+      });
+    }
     function applyBlueprint(on: boolean) {
       blueprintOn = on;
+      if (!concreteStates.length) collectConcrete();
+      element!.dataset.blueprintMaterials = String(concreteStates.length);
+      concreteStates.forEach(({material, color, emissive, roughness}) => {
+        if (on) { material.color.copy(color).multiplyScalar(.14).lerp(BLUEPRINT_TINT, .55); material.emissive.set(0x02080c); material.roughness = .8; }
+        else { material.color.copy(color); material.emissive.copy(emissive); material.roughness = roughness; }
+      });
       if (on && !edgesBuilt) buildEdges();
       plant.traverse(object => { if (object.userData.blueprintEdge) object.visible = on; });
       hemi.intensity = on ? .28 : 1.15; hemi.color.set(on ? 0x6fa8c8 : 0xf1f8ff); hemi.groundColor.set(on ? 0x0b1218 : 0x697778);

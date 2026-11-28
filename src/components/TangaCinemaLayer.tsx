@@ -12,6 +12,24 @@ const HINT_DELAY_MS = 1000;
 const HINT_END_MS = 4000;
 // Chapters whose controls hint has already played this session (survives Cinema/Inspect remounts).
 const hintedChapters = new Set<string>();
+const TITLE_MIN_PX = 56;
+
+/** Keeps a title on one line by shrinking it toward TITLE_MIN_PX; if even that wraps, it wraps at full size. */
+function fitTitle() {
+  const title = document.querySelector<HTMLElement>('.tanga-deck--cinema .tanga-deck__title');
+  const heading = title?.querySelector<HTMLElement>('h1');
+  if (!title || !heading) return;
+  heading.style.removeProperty('font-size');
+  heading.style.removeProperty('white-space');
+  const available = title.clientWidth;
+  const base = parseFloat(getComputedStyle(heading).fontSize);
+  heading.style.whiteSpace = 'nowrap';
+  const needed = heading.scrollWidth;
+  if (needed <= available) return;
+  const fitted = Math.floor(base * (available / needed));
+  if (fitted >= TITLE_MIN_PX) heading.style.fontSize = `${fitted}px`;
+  else heading.style.removeProperty('white-space');
+}
 
 /** Counts a numeric hero value up from zero; non-numeric values render as-is. */
 function CountUp({value}: {value: string}) {
@@ -66,6 +84,13 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     observer.observe(element);
     return () => { observer.disconnect(); root.style.removeProperty('--cinema-hero-w'); };
   }, [mode, shot, hero?.value, hero?.caption]);
+  // Title fit runs after the hero publishes its width (which narrows the title block).
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(fitTitle));
+    const onResize = () => fitTitle();
+    window.addEventListener('resize', onResize);
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('resize', onResize); };
+  }, [mode, shot, hero?.value, hero?.caption, heroNote]);
   const [hintOn, setHintOn] = useState(false);
   const [transparencyOpen, setTransparencyOpen] = useState(false);
   useEffect(() => {

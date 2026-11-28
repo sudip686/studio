@@ -10,10 +10,12 @@ import {lowPowerPresentation} from '@/lib/deck/cinematic-style';
 const BASE = 0x0b0d10;
 const TANGA_ORANGE = 0xd96a2a;
 const HEIGHT_PER_MT = 0.2; // monolith height in scene units per Mt of reported contained graphite
-const SPACING = 3.2;
-const WIDTH = 1.7;
-const FAR_Z = 36;
-const NEAR_Z = 19;
+const SPACING = 4.2;
+const WIDTH = 2;
+const FAR_Z = 46;
+const NEAR_Z = 22;
+// Every other label drops this many px so neighbours never touch.
+const LABEL_STAGGER_PX = 46;
 
 /** Peer field as a skyline: one monolith per deposit, height = reported contained graphite. */
 export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
@@ -33,7 +35,7 @@ export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(BASE);
-    scene.fog = new THREE.Fog(BASE, 26, 74);
+    scene.fog = new THREE.Fog(BASE, 32, 90);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
@@ -110,14 +112,15 @@ export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
       const sweep = reduced ? 0 : Math.sin(elapsed * 0.11) * 3;
       const cameraX = THREE.MathUtils.lerp(sweep, tangaX + 2.2, focus);
       const cameraZ = THREE.MathUtils.lerp(FAR_Z, NEAR_Z, focus);
-      camera.position.set(cameraX, 5.2, cameraZ);
-      camera.lookAt(THREE.MathUtils.lerp(sweep * 0.8, tangaX, focus), THREE.MathUtils.lerp(-0.8, 2.2, focus), 0);
+      camera.position.set(cameraX, 4.2, cameraZ);
+      // Aim below the ground line so the tallest monoliths clear the top edge of the frame.
+      camera.lookAt(THREE.MathUtils.lerp(sweep * 0.8, tangaX, focus), THREE.MathUtils.lerp(-2, 2.2, focus), 0);
       const w = host.clientWidth, h = host.clientHeight;
       labelAnchors.forEach((anchor, index) => {
         const element = labelRefs.current[index];
         if (!element) return;
         projected.copy(anchor).project(camera);
-        element.style.transform = `translate(${((projected.x + 1) / 2) * w}px, ${((1 - projected.y) / 2) * h}px) translateX(-50%)`;
+        element.style.transform = `translate(${((projected.x + 1) / 2) * w}px, ${((1 - projected.y) / 2) * h + (index % 2 ? LABEL_STAGGER_PX : 0)}px) translateX(-50%)`;
       });
       if (postStack) postStack.render(elapsed); else renderer.render(scene, camera);
       frame = requestAnimationFrame(tick);
