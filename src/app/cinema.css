@@ -28,7 +28,7 @@
 /* Cinema owns the title. hud.css hides it globally and globals.css pins it with
    !important, so these rules out-specify both (.tanga-deck.tanga-deck--cinema). */
 .tanga-deck.tanga-deck--cinema {
-  --cinema-base: #0B0D10; --cinema-margin: 6vw; --cinema-bottom: 11vh;
+  --cinema-base: var(--base, #0B0D10); --cinema-margin: 6vw; --cinema-bottom: 11vh;
   background: var(--cinema-base) !important;
 }
 .tanga-deck.tanga-deck--cinema .tanga-three,
@@ -69,3 +69,6 @@
 .tanga-cinema__progress { bottom: 0; }
 /* Old nav bars are replaced by the scrubber. */
 .tanga-deck .tanga-deck__chips { display: none !important; }
+
+.tanga-cinema__hero[data-tanga='true'] .tanga-cinema__number > span { color: var(--tanga-orange); }
+.tanga-cinema__hero[data-tanga='true'] .tanga-cinema__tag { color: var(--tanga-orange); }

@@ -18,3 +18,37 @@
 }
 .tanga-deck h1, .tanga-deck h2, .tanga-deck h3 { font-stretch: var(--font-display-stretch); }
 .tanga-deck :is(kbd, code, samp, [data-numeric], .tanga-deck__facts strong) { font-family: var(--font-mono); font-stretch: 100%; }
+
+/* Palette — graphite base, warm-silver ink, orange reserved for Tanga.
+   Every legacy accent variable collapses to warm silver; only --tanga-orange
+   is warm. Specificity matches the legacy tone selectors so they cannot win. */
+:root {
+  --base: #0B0D10;
+  --ink: #E6E1D8;
+  --ink-2: rgba(230, 225, 216, 0.72);
+  --ink-3: rgba(230, 225, 216, 0.5);
+  --line: rgba(230, 225, 216, 0.16);
+  --tanga-orange: #D96A2A;
+}
+:root, body, .tanga-deck, .vrify-shell, .vrify-shell[data-story-tone] {
+  --color-primary: #C9C2B6;
+  --color-accent: #C9C2B6;
+  --color-accent-light: #E6E1D8;
+  --color-accent-dark: #3A3732;
+  --color-accent-muted: rgba(230, 225, 216, 0.12);
+  --color-accent-subtle: rgba(230, 225, 216, 0.08);
+  --accent: #C9C2B6;
+  --accent-light: #E6E1D8;
+  --deck-accent: 201, 194, 182;
+  --deck-accent-soft: 230, 225, 216;
+  --hud-cyan: 201, 194, 182;
+  --hud-ice: 230, 225, 216;
+  --hud-line: var(--line);
+  --hud-line-strong: rgba(230, 225, 216, 0.3);
+  --hud-text: rgba(230, 225, 216, 0.94);
+  --hud-text-dim: var(--ink-2);
+  --hud-micro: var(--ink-3);
+  --pro-ink: var(--ink);
+  --pro-ink-2: var(--ink-2);
+  --pro-ink-3: var(--ink-3);
+}

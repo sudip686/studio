@@ -11,7 +11,7 @@ export default function TangaCinemaLayer({mode, step, total, onInspect}: {
   const hero = CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
   return <div className="tanga-cinema" data-mode={mode}>
-    {hero && <div key={mode} className="tanga-cinema__hero">
+    {hero && <div key={mode} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
       {hero.value && <p className="tanga-cinema__number"><span>{hero.value}</span>{hero.unit && <small>{hero.unit}</small>}</p>}
       {hero.caption && <p className="tanga-cinema__caption">{hero.caption}</p>}
       {hero.tag && <p className="tanga-cinema__tag" data-tag={hero.tag}>{hero.tag}</p>}

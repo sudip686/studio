@@ -5,16 +5,18 @@ export type CinemaHero = {
   readonly value?: string;
   readonly unit?: string;
   readonly caption?: string;
+  /** Tanga's own headline figure: the only place orange is allowed. */
+  readonly tanga?: boolean;
   readonly tag?: 'Conceptual' | 'Illustrative' | 'Indicated';
 };
 
 export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
-  ranking: {value: '#5', caption: 'Tanga slot after Indicated MRE'},
+  ranking: {tanga: true, value: '#5', caption: 'Tanga slot after Indicated MRE'},
   tanzania: {value: '72', unit: 'km', caption: 'to Tanga Port'},
   topography: {value: '0.66', unit: 'm', caption: 'Source spacing · Aug 2025 aerial DTM'},
   accessibility: {value: '57.1', unit: 'km', caption: 'Hale hydro, direct'},
   drillholes: {value: '100', caption: 'Diamond holes'},
-  resource: {value: '148', unit: 'Mt', caption: '@ 4.94% TGC', tag: 'Indicated'},
+  resource: {tanga: true, value: '148', unit: 'Mt', caption: '@ 4.94% TGC', tag: 'Indicated'},
   mine_planning: {tag: 'Conceptual'},
   metallurgy: {tag: 'Illustrative'},
 };
