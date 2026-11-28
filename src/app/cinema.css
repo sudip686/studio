@@ -199,3 +199,41 @@
 /* Inspect: the pager's play/tools row lives at the bottom centre, so dock the scrubber above it and
    keep it beneath every control (it used to cover them). */
 .tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 88px; z-index: 13; }
+
+/* Inspect: the Cinema button sits beside Evidence in one fixed group (the group takes the trigger's old position). */
+.tanga-deck .tanga-evidence-actions { position: fixed; z-index: 80; top: 22px; right: 24px; display: flex; align-items: center; gap: 8px; }
+.tanga-deck .tanga-evidence-actions .tanga-evidence-trigger { position: static; }
+.tanga-deck .tanga-cinema-return { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid rgba(232, 220, 204, .23); border-radius: 999px; background: rgba(9, 14, 20, .84); color: #f6f0e8; font: 600 11px/1 Inter, sans-serif; letter-spacing: .04em; box-shadow: 0 10px 30px rgba(0, 0, 0, .22); backdrop-filter: blur(16px); cursor: pointer; }
+.tanga-deck .tanga-cinema-return kbd { font: 400 10px var(--font-mono); opacity: .6; }
+.tanga-deck .tanga-cinema-return:hover, .tanga-deck .tanga-cinema-return:focus-visible { border-color: rgba(232, 220, 204, .6); background: rgba(24, 27, 30, .96); }
+@media (max-width: 760px) { .tanga-deck .tanga-evidence-actions { top: auto; right: 12px; bottom: 91px; } .tanga-deck .tanga-cinema-return { min-height: 35px; padding: 0 11px; font-size: 10px; } }
+
+/* Inspect: one authoritative frame for the left controller column. The legacy per-chapter rules (several with
+   !important) left the cluster running off-screen and the surface slider floating over its panels. The cluster
+   now scrolls inside 150px from the top and 100px from the bottom, and everything in it flows. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster {
+  position: absolute !important; left: 24px !important; right: auto !important;
+  top: auto !important; bottom: 104px !important;
+  max-height: calc(100vh - 150px - 100px) !important; height: auto !important;
+  overflow-x: hidden !important; overflow-y: auto !important;
+  overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto;
+  display: flex !important; flex-direction: column !important; gap: 8px !important;
+  width: min(252px, calc(100vw - 48px)) !important; box-sizing: border-box;
+}
+.tanga-deck[data-mode='subsurface']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { top: 150px !important; bottom: auto !important; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster > * { flex-shrink: 0; min-width: 0; max-width: 100%; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-surface-control {
+  position: static !important; inset: auto !important; width: auto !important; max-width: 100%; margin: 0 !important; box-sizing: border-box; z-index: auto;
+}
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster :is(.tanga-geology-rail-body) { overflow: visible; flex: 0 0 auto; }
+/* A closed Camera menu must not spill its controls over the cluster (some legacy rules forced them to display). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster details.tanga-camera-menu:not([open]) > :not(summary) { display: none !important; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster details.tanga-camera-menu[open] { display: block; height: auto !important; }
+/* The geology legend lives in the cluster's flow at every width (it was an absolute overlay below ~1100px). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-geology-surface-legend { position: static !important; inset: auto !important; width: 100% !important; max-width: none; margin: 0; box-sizing: border-box; z-index: auto; }
+/* Same rule for every collapsible in the cluster (grade legend, animation tools): closed means closed. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster details:not([open]) > :not(summary) { display: none !important; }
+/* Mine plan: the Conceptual disclosure sat over the cluster's lower half. It now takes the top of the column and the
+   cluster scrolls in the space below it. Its wording is unchanged. */
+.tanga-deck[data-mode='mine_planning']:not(.tanga-deck--cinema) .tanga-deck__planning-note { top: 150px !important; bottom: auto !important; left: 24px !important; }
+.tanga-deck[data-mode='mine_planning']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { max-height: calc(100vh - 150px - 100px - 56px) !important; }
