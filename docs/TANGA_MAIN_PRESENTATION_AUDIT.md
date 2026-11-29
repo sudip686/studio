@@ -37,6 +37,11 @@ For each shot check the settled view and its transition. The subject, active con
 
 ## Verified interactions
 
+- [x] Run the local Chrome opening-view sweep at 1366 × 768. Eleven chapters produced Cinema and Inspect captures with zero detected intersections among the measured panels, zero document overflow and no JavaScript exceptions. Resource's initial screenshot timed out while waiting for fonts. Its separate retry captured both modes at scene-ready with no document overflow or JavaScript exceptions. Captures and measurements are in `tmp/review/`. These checks cover opening views; the chapter/mode matrix above still requires selected controls and authored detail shots.
+- [x] Make transparency controls collapsible in Inspect. In local Chrome at 1366 × 768, Escape from a slider closed the control and restored focus to its button. Cinema also closed the popover on an outside pointer action. The Inspect control starts collapsed.
+- [x] Reframe Geology when switching between Cinema and Inspect. The source-map shot restores its orthographic inspection camera and fits below the stage selector and above chapter navigation. Returning to Cinema restores perspective. Visually reviewed `tmp/review/geology-mode-fit-final-1366.png`; the eight mapped units remain available in the left rail.
+- [x] Reduce Metallurgy Cinema bloom that obscured the campus in the opening screenshot. The refined local 1366 × 768 capture shows distinct roofs, tanks, steelwork and conveyor lines. Before: `tmp/review/metallurgy-cinema.png`; after: `tmp/review/metallurgy-bloom-refined.png`.
+
 - [x] Booth controls in local Chrome. The cue cleared Cinema's toolbar at 1366 × 768 and 1707 × 842. Clicking the scene switched to exploration and left the chapter navigator visible after its idle timer. After 60 seconds the guided tour restarted. The Exit booth button and Escape both exited booth mode.
 - [x] Closing animation in local Chrome at 1707 × 842. Opening Closing from the decisions shot displayed the full-viewport animation. Escape returned to the chapter.
 - [x] Peer Comparison in Cinema presents the benchmark in two shots. Local Chrome at 1366 × 768 and 1707 × 842 showed 10 labels on entry, 11 after advancing, and 10 again after stepping back. The single 3D canvas stayed mounted and the fifth-place figure appeared only for the reveal.

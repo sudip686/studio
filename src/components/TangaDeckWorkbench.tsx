@@ -5100,6 +5100,15 @@ export default function TangaDeckWorkbench() {
     }
   }, [issueThreeCameraCommand]);
 
+  const previousCinemaModeRef = useRef(isCinemaMode);
+  useEffect(() => {
+    const changed = previousCinemaModeRef.current !== isCinemaMode;
+    previousCinemaModeRef.current = isCinemaMode;
+    const needsPanelFraming = activeMode === 'subsurface'
+      || (activeMode === 'mine_planning' && activeShots[activeShotIndex]?.id === 'shell');
+    if (changed && needsPanelFraming) applyStoryShot(activeMode, activeShotIndex);
+  }, [activeMode, activeShotIndex, activeShots, applyStoryShot, isCinemaMode]);
+
   // Chapter and authored-shot links remain compatible with the existing #chapter URLs.
   // Unknown chapter, view and peer identifiers safely fall back to the chapter default.
   useEffect(() => {

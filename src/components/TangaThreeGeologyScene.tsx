@@ -3282,9 +3282,14 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // earlier perspective-derived divisor left the mapped footprint tiny
         // between the side HUDs. Keep the survey proportions intact with a
         // modest margin around the true mapped bounds.
-        const halfHeight = Math.max(geologyPlanExtent.z / 2, geologyPlanExtent.x / (camera.aspect * 2)) * 1.34;
+        const desktop = host.clientWidth >= 1000;
+        const framingMargin = desktop ? host.clientHeight / Math.max(240, host.clientHeight - 330) * 1.08 : 1.34;
+        const halfHeight = Math.max(geologyPlanExtent.z / 2, geologyPlanExtent.x / (camera.aspect * 2)) * framingMargin;
         const distance = Math.min(controls.maxDistance, Math.max(1800, halfHeight / Math.tan(THREE.MathUtils.degToRad(42 / 2))));
-        camera.position.copy(geologyPlanTarget).add(new THREE.Vector3(0, distance, .01));
+        const target = geologyPlanTarget.clone();
+        if (desktop) target.z -= halfHeight * .14;
+        controls.target.copy(target);
+        camera.position.copy(target).add(new THREE.Vector3(0, distance, .01));
         camera.fov = 42;
         controls.update();
         surfaceCameraView = 'top'; applyTerrainSurfaceView();
