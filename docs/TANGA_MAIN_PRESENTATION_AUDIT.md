@@ -37,6 +37,9 @@ For each shot check the settled view and its transition. The subject, active con
 
 ## Verified interactions
 
+- [x] Booth controls in local Chrome. The cue cleared Cinema's toolbar at 1366 × 768 and 1707 × 842. Clicking the scene switched to exploration and left the chapter navigator visible after its idle timer. After 60 seconds the guided tour restarted. The Exit booth button and Escape both exited booth mode.
+- [x] Closing animation in local Chrome at 1707 × 842. Opening Closing from the decisions shot displayed the full-viewport animation. Escape returned to the chapter.
+- [x] Peer Comparison in Cinema presents the benchmark in two shots. Local Chrome at 1366 × 768 and 1707 × 842 showed 10 labels on entry, 11 after advancing, and 10 again after stepping back. The single 3D canvas stayed mounted and the fifth-place figure appeared only for the reveal.
 - [x] Restore presenter overlays in Cinema. The Cinema layout was hiding mounted overlays and the closing animation. At 1366 × 768 and 1707 × 842 in local Chrome, the Project chapter's index, shortcuts, speaker notes, blackout and command palette opened from the keyboard and closed with Escape. Escape closed the index while a button retained focus. Manual Cinema navigation stayed visible after the idle timer expired. Closing playback and kiosk behavior still need a rendered check.
 
 - [x] Mine Planning, Inspect, North and South pit. On Vercel preview `92f4750`, select each pit and toggle the highest grade band on and off. At both desktop sizes all eight selections retained the correct pit in the share URL and the 3D renderer. The four filters form two aligned rows. Screenshot at 1366 × 768: `.playwright-mcp/main-pit-inspect-1366.png`.

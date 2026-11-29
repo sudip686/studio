@@ -11,7 +11,8 @@ export type CinemaHero = {
 };
 
 export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
-  ranking: {tanga: true, value: '#5', caption: 'Tanga slot after Indicated MRE'},
+  ranking: {caption: '2023 benchmark · ten reported projects'},
+  'ranking/tanga-enters': {tanga: true, value: '#5', caption: 'Tanga in this benchmark set'},
   tanzania: {value: '72', unit: 'km', caption: 'to Tanga Port'},
   topography: {value: '0.66', unit: 'm', caption: 'Source spacing · Aug 2025 aerial DTM'},
   // Project-stated distance to Tanga Port (same figure as chapter 02). The mapped road geometry is appended at runtime.

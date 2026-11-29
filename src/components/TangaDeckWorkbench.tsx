@@ -2396,8 +2396,6 @@ export default function TangaDeckWorkbench() {
   const [storyHeroState, setStoryHeroState] = useState<StoryHeroState>('playing');
   const [contextReady, setContextReady] = useState(false);
   const [resourceHasBeenShown, setResourceHasBeenShown] = useState(false);
-  const [peerMreRevealed, setPeerMreRevealed] = useState(false);
-  useEffect(() => { if (activeMode === 'ranking') setPeerMreRevealed(false); }, [activeMode]);
   const [threeSceneRequested, setThreeSceneRequested] = useState(false);
   const [threeSceneRevision, setThreeSceneRevision] = useState(0);
   const [threeSceneRecoveryView, setThreeSceneRecoveryView] = useState<ThreeSceneRecoveryView | null>(null);
@@ -2515,7 +2513,7 @@ export default function TangaDeckWorkbench() {
     () => routeElevationProfile(activeRoutePath, routeInfo, routeTarget),
     [activeRoutePath, routeInfo, routeTarget]
   );
-  const tangaRankingInserted = activeMode === 'ranking' ? peerMreRevealed || activeShotIndex > 0 : resourceHasBeenShown;
+  const tangaRankingInserted = activeMode === 'ranking' ? activeShotIndex > 0 : resourceHasBeenShown;
   const graphiteRows = useMemo(() => graphitePeerRows(tangaRankingInserted), [tangaRankingInserted]);
   const selectedTangaPredecessor = selectedPeerProject?.isTanga
     ? graphiteRows.find((project) => project.displayRank === selectedPeerProject.displayRank - 1) ?? null
@@ -5341,6 +5339,11 @@ export default function TangaDeckWorkbench() {
   const [isKioskExploring, setIsKioskExploring] = useState(false);
   const kioskModeRef = useRef(false);
   const kioskIdleTimerRef = useRef<number | null>(null);
+  const kioskLoopTimerRef = useRef<number | null>(null);
+  const cancelKioskLoop = useCallback(() => {
+    if (kioskLoopTimerRef.current !== null) window.clearTimeout(kioskLoopTimerRef.current);
+    kioskLoopTimerRef.current = null;
+  }, []);
   // Manual interruption leaves the presenter in ordinary chapter playback.
   // Gate the route mode on the active executive tour so a stale highlight flag
   // cannot make a later Play action jump to a different chapter.
@@ -5355,7 +5358,9 @@ export default function TangaDeckWorkbench() {
         if (kioskModeRef.current) {
           const firstStop = EXECUTIVE_HIGHLIGHTS[0];
           const firstIndex = STORY_STEPS.findIndex((step) => step.mode === firstStop.mode);
-          window.setTimeout(() => {
+          cancelKioskLoop();
+          kioskLoopTimerRef.current = window.setTimeout(() => {
+            kioskLoopTimerRef.current = null;
             if (!kioskModeRef.current) return;
             setIsAutoplay(false);
             setIsExecutiveTour(true);
@@ -5390,7 +5395,7 @@ export default function TangaDeckWorkbench() {
     }
     const nextIndex = STORY_STEPS.findIndex((step) => step.mode === nextMode);
     goToStoryIndex(nextIndex);
-  }, [activeMode, activeShotIndex, activeShots.length, applyStoryShot, goToStoryIndex, highlightStopIndex, isExecutiveHighlightsActive]);
+  }, [activeMode, activeShotIndex, activeShots.length, applyStoryShot, cancelKioskLoop, goToStoryIndex, highlightStopIndex, isExecutiveHighlightsActive]);
 
   const startExecutiveTour = useCallback(() => {
     const firstIndex = STORY_STEPS.findIndex((step) => step.mode === EXECUTIVE_ROUTE[0]);
@@ -5416,6 +5421,7 @@ export default function TangaDeckWorkbench() {
 
   const exitKioskMode = useCallback(() => {
     kioskModeRef.current = false;
+    cancelKioskLoop();
     if (kioskIdleTimerRef.current !== null) window.clearTimeout(kioskIdleTimerRef.current);
     kioskIdleTimerRef.current = null;
     setIsKioskMode(false);
@@ -5423,7 +5429,7 @@ export default function TangaDeckWorkbench() {
     setIsAutoplay(false);
     setIsExecutiveTour(false);
     setIsHighlightsTour(false);
-  }, []);
+  }, [cancelKioskLoop]);
 
   const enterKioskMode = useCallback(() => {
     kioskModeRef.current = true;
@@ -5434,6 +5440,7 @@ export default function TangaDeckWorkbench() {
 
   const markKioskInteraction = useCallback(() => {
     if (!kioskModeRef.current) return;
+    cancelKioskLoop();
     setIsKioskExploring(true);
     setIsAutoplay(false);
     setIsExecutiveTour(false);
@@ -5445,7 +5452,7 @@ export default function TangaDeckWorkbench() {
       setIsKioskExploring(false);
       startExecutiveHighlights();
     }, 60_000);
-  }, [startExecutiveHighlights]);
+  }, [cancelKioskLoop, startExecutiveHighlights]);
 
   useEffect(() => {
     if (!isKioskMode) return;
@@ -5464,7 +5471,8 @@ export default function TangaDeckWorkbench() {
 
   useEffect(() => () => {
     if (kioskIdleTimerRef.current !== null) window.clearTimeout(kioskIdleTimerRef.current);
-  }, []);
+    cancelKioskLoop();
+  }, [cancelKioskLoop]);
 
   useEffect(() => {
     if (!isExecutiveHighlightsActive) return;
@@ -6008,6 +6016,7 @@ export default function TangaDeckWorkbench() {
       data-act={MODE_ACT[activeMode]}
       data-mode={activeMode}
       data-kiosk={isKioskMode ? 'true' : undefined}
+      data-kiosk-exploring={isKioskExploring || undefined}
       data-map-state={mapStageState}
       data-map-first-idle-ms={threeVisible ? undefined : mapFirstIdleMs ?? undefined}
       data-three-state={threeLoadReport.scene}
@@ -6145,10 +6154,12 @@ export default function TangaDeckWorkbench() {
       <div className="tanga-deck__shade" />
 
       {isKioskMode && (
-        <aside className="tanga-kiosk-cue" aria-live="polite" role="status">
-          <span>Exhibition mode</span>
-          <strong>{isKioskExploring ? 'Explore freely' : 'Touch or click to explore'}</strong>
-          <small>{isKioskExploring ? 'The story restarts after 60 seconds without interaction.' : 'A guided Tanga project tour is playing.'}</small>
+        <aside className="tanga-kiosk-cue" aria-label="Exhibition mode">
+          <div className="tanga-kiosk-cue__message" role="status">
+            <strong>{isKioskExploring ? 'Explore freely' : 'Touch or click to explore'}</strong>
+            <small>{isKioskExploring ? 'The story restarts after 60 seconds without interaction.' : 'Guided project tour playing'}</small>
+          </div>
+          <button type="button" onClick={exitKioskMode} aria-keyshortcuts="Escape">Exit booth</button>
         </aside>
       )}
 
@@ -7370,7 +7381,7 @@ export default function TangaDeckWorkbench() {
         setIsAutoplay(false);setIsExecutiveTour(false);
         applyStoryShot('work_completed', STORY_SHOTS.work_completed.findIndex(shot => shot.id === id));
       }}/>}
-      {activeMode === 'ranking' && !isExploreMode && !isCoverScene && !storyHeroVisible && <TangaPeerBenchmark selected={selectedPeerProject} onSelect={selectPeerProject} onResetView={() => {setSelectedPeerProject(null);flyTo('ranking');}} revealed={tangaRankingInserted} onReveal={() => {setIsAutoplay(false);setIsExecutiveTour(false);setPeerMreRevealed(true);setActiveShotIndex(1);}} onReset={() => {setIsAutoplay(false);setIsExecutiveTour(false);setPeerMreRevealed(false);setActiveShotIndex(0);}}/>}
+      {activeMode === 'ranking' && !isExploreMode && !isCoverScene && !storyHeroVisible && <TangaPeerBenchmark selected={selectedPeerProject} onSelect={selectPeerProject} onResetView={() => {setSelectedPeerProject(null);flyTo('ranking');}} revealed={tangaRankingInserted} onReveal={() => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(1);}} onReset={() => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(0);}}/>}
       {!isExploreMode && activeMode === 'subsurface' && activeShotIndex < 3 && <TangaGeologyMapStage legendMount={geologyLegendMount} step={activeShotIndex} ready={threeLoadReport.scene === 'ready'} selectedUnit={selectedGeologyUnit} onSelectUnit={setSelectedGeologyUnit} hiddenUnits={hiddenGeologyUnits} onToggleUnit={toggleMappedGeologyUnit} onStage={index=>{setIsAutoplay(false);setIsExecutiveTour(false);applyStoryShot('subsurface',index);}} onAdvance={() => {setIsAutoplay(false);setIsExecutiveTour(false);applyStoryShot('subsurface', activeShotIndex + 1);}}/>}
       {!isExploreMode && !isCoverScene && !storyHeroVisible && <TangaStoryCue mode={activeMode} viewLabel={activeShot?.label ?? MODE_LABELS[activeMode]} viewDetail={activeShot?.detail} viewIndex={activeShotIndex} viewCount={activeShots.length} nextView={activeShots[activeShotIndex + 1]?.label ?? STORY_STEPS[activeStoryIndex + 1]?.label ?? 'Story complete'} complete={isLastStory} closingMilestones={activeMode==='comparison'&&isLastStory?WORK_MILESTONES:undefined}/>}
       {closingArcScreen && <svg className="tanga-closing-route" aria-hidden="true">
