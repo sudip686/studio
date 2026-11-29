@@ -202,7 +202,8 @@
 
 /* Inspect: the pager's play/tools row lives at the bottom centre, so dock the scrubber above it and
    keep it beneath every control (it used to cover them). */
-.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 88px; z-index: 13; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 84px; z-index: 13; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber__act-label { display: none; }
 
 /* Inspect: the Cinema button sits beside Evidence in one fixed group (the group takes the trigger's old position). */
 .tanga-deck .tanga-evidence-actions { position: fixed; z-index: 80; top: 22px; right: 24px; display: flex; align-items: center; gap: 8px; }
