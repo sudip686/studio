@@ -34,3 +34,8 @@ Tick a cell only after inspecting the rendered scene at 1366 × 768 and 1707 × 
 | Closing | site, port-link, decisions | Site-to-coast move, decision links, share and replay | [ ] | [ ] | [ ] | [ ] |
 
 For each shot check the settled view and its transition. The subject, active control and navigation must remain visible. Check keyboard access, pointer hit targets, clipped text, focus restoration, panel scroll, reduced motion and scene readiness. Capture overlaps before and after a fix. Record unsupported mode combinations explicitly. A chapter-entry screenshot covers only the opening shot.
+
+## Verified interactions
+
+- [x] Mine Planning, Inspect, North and South pit. On Vercel preview `92f4750`, select each pit and toggle the highest grade band on and off. At both desktop sizes all eight selections retained the correct pit in the share URL and the 3D renderer. The four filters form two aligned rows. Screenshot at 1366 × 768: `.playwright-mcp/main-pit-inspect-1366.png`.
+- [ ] At 1366 × 768 the South pit detail stretches beneath both side panels, and the inspector scrolls its heading out of view when the grade buttons receive focus. Review the authored pit camera against the unobstructed centre of the canvas and keep the selected pit identifiable while using the controls.
