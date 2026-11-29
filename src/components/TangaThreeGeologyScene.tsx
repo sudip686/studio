@@ -3199,6 +3199,34 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     };
 
     let mappedReliefAnchor: THREE.Vector3 | null = null;
+    // Frame both the crest and floor of a selected pit in the space between
+    // the desktop rails. Keep that framing when the presenter opens Inspect.
+    const fitPitDetail = (pit: SitePlan['pits'][number], centre: THREE.Vector3, position: THREE.Vector3, fov: number) => {
+      const viewport = host.getBoundingClientRect();
+      if (viewport.width < 1000) return;
+      const deck = host.closest('.tanga-deck');
+      const left = deck?.querySelector('.tanga-three__nav-cluster')?.getBoundingClientRect();
+      const right = deck?.querySelector('.tanga-story-panel--concept')?.getBoundingClientRect();
+      const margin = Math.max(
+        left?.width ? left.right - viewport.left : 276,
+        right?.width ? viewport.right - right.left : 364,
+      ) + 16;
+      const halfWidth = Math.max(viewport.width * 0.12, viewport.width / 2 - margin);
+      const horizontalSlope = 2 * halfWidth / viewport.height * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      const towardCamera = position.clone().sub(centre).normalize();
+      const screenRight = camera.up.clone().cross(towardCamera).normalize();
+      const relative = new THREE.Vector3();
+      let distance = position.distanceTo(centre);
+      for (const [x, z] of pit.ring) {
+        for (const elevation of [pit.surface, pit.floor]) {
+          stage.localToWorld(relative.set(x, elevation, z)).sub(centre);
+          const width = Math.abs(relative.dot(screenRight));
+          distance = Math.max(distance, relative.dot(towardCamera) + width / horizontalSlope);
+        }
+      }
+      position.copy(centre).addScaledVector(towardCamera, distance);
+    };
+
     const consumeCameraCommand = (command: ThreeCameraCommand) => {
       if (['geologyPlan','geologyTilt','geologyDepth'].includes(command.action) && mode === 'subsurface' && !geologyModelReady) return;
       if(mode==='mine_planning'&&!mineCampusReady&&['tailingsView','wasteView','campusView','plantDetail','siteServices','feedPoint','developmentOverview','sitePlan','siteOblique','northPit','southPit','revealPitBlocks'].includes(command.action))return;
@@ -3598,7 +3626,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           ? new THREE.Vector3(span*.88,span*.58,span*.22)
           : new THREE.Vector3(span*.55,span*1.2,span*.30);
         offset.multiplyScalar(Math.max(1,.72/camera.aspect));
-        scheduleCameraTween(centre.clone().add(offset),centre,1.8,43);
+        const position = centre.clone().add(offset);
+        if (focusPit) fitPitDetail(focusPit, centre, position, 43);
+        scheduleCameraTween(position,centre,1.8,43);
         setStatus('RF1 source ore cells shown within both continuous optimized pit surfaces');
         return;
       }
@@ -3636,6 +3666,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const offset=new THREE.Vector3(span*.72,span*.58,outsideZ*span*.72).multiplyScalar(1.22);
         const position=centre.clone().add(offset);
         stage.localToWorld(centre);stage.localToWorld(position);
+        fitPitDetail(pit, centre, position, 42);
         scheduleCameraTween(position,centre,2,42);
         setStatus(`${command.action==='northPit'?'North':'South'} pit · source ore blocks within the RF1 optimized shell`);
         return;

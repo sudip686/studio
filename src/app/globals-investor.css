@@ -1422,6 +1422,20 @@ body.tanga-body:has(.tanga-deck) { min-width:0; }
 .tanga-compact-grade-key>div>span{display:flex;align-items:center;gap:5px;font-size:9px;color:#dce2e2;white-space:nowrap}
 .tanga-compact-grade-key i{display:block;width:9px;height:9px;border-radius:2px}
 .tanga-pit-grade-key>div{gap:7px}
+@media (min-width: 1000px) {
+  .tanga-deck .tanga-story-panel[data-pit-inspector] h2 {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #18242b;
+  }
+  .tanga-deck .tanga-story-panel[data-pit-inspector] .tanga-site-panel-switcher {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tanga-story-panel[data-pit-inspector] {
+    scroll-padding-top: 44px;
+  }
+}
 .tanga-story-panel--concept .tanga-pit-grade-key>div[role="group"] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

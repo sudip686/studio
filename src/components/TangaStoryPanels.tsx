@@ -203,7 +203,7 @@ export function TangaChapterStoryPanel({chapter, onOpenSurvey, onTerrainToolsMou
     <p className="tanga-story-panel__qualification">Indicated portion of the supplied AMC MRE. Displayed blocks and filters do not constitute a new resource estimate or an ore reserve.</p>
   </aside>;
 
-  if (chapter === 'mine_planning') return <aside ref={panelRef} className="tanga-story-panel tanga-story-panel--concept" aria-label={blockInspectorActive?'Mine plan information: pit-block controls':'Concept and terrain comparison'}>
+  if (chapter === 'mine_planning') return <aside ref={panelRef} className="tanga-story-panel tanga-story-panel--concept" data-pit-inspector={blockInspectorActive || undefined} aria-label={blockInspectorActive?'Mine plan information: pit-block controls':'Concept and terrain comparison'}>
     <div className="tanga-story-panel__eyebrow">CONCEPT · REGISTERED TO TERRAIN</div>
     <h2>{blockInspectorActive
       ? ({'north-pit': 'Inside the north pit', 'south-pit': 'Inside the south pit'} as Record<string,string>)[developmentViewId ?? ''] ?? 'Inside the two pits'
