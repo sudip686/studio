@@ -3469,6 +3469,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       }
 
       if (command.action === 'resetView') {
+        if (mode === 'resource') setResourceSectionEnabled(false);
         if (mode === 'drillholes') journeyCommand.current?.(null);
         if (mode === 'topography') setTerrainProfileSweeping(false);
         if(mode==='mine_planning')sitePlanView=false;
@@ -4550,6 +4551,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           if(!id){setJourneyReadout('Drillhole journey stopped. Source data unchanged.');return;}
           const intervals = intervalsByHole.get(id)?.slice().sort((a,b) => a.depthFrom-b.depthFrom);
           if (!intervals?.length) return;
+          setJourneyHole(id);
           const points = intervals.flatMap(interval => [
             registeredDrillPoint(interval,'from',terrainResources,drillSurfaceOffsets),
             registeredDrillPoint(interval,'to',terrainResources,drillSurfaceOffsets),
@@ -6804,8 +6806,6 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                 key={bin.label}
                 role="button"
                 tabIndex={0}
-                aria-pressed={lockedGrade === bin.key}
-                onKeyDown={event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); setLockedGrade(current => current === bin.key ? null : bin.key);}}}
                 className={classNames(
                   'tanga-three__grade-item',
                   activeGrade === bin.key && 'is-hovered',
@@ -6813,6 +6813,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                   activeGrade && activeGrade !== bin.key && 'is-dim'
                 )}
                 title="Click to lock this grade"
+                aria-pressed={lockedGrade === bin.key}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.click();
+                }}
                 onPointerEnter={() => setHoveredGrade(bin.key)}
                 onPointerLeave={() => setHoveredGrade((current) => (current === bin.key ? null : current))}
                 onClick={() => setLockedGrade((current) => (current === bin.key ? null : bin.key))}

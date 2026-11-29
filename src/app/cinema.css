@@ -204,6 +204,23 @@
    keep it beneath every control (it used to cover them). */
 .tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 84px; z-index: 13; }
 .tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber__act-label { display: none; }
+.tanga-deck:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-scrubber { bottom: 92px; }
+@media (min-width: 1181px) {
+  .tanga-deck:not(.tanga-deck--present) .tanga-deck__topbar.tanga-deck__topbar {
+    right: 260px !important;
+  }
+}
+@media (min-width: 1000px) {
+  .tanga-deck:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-process-exhibit--factory {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .tanga-deck:not(.tanga-deck--present):not(.tanga-deck--three-active) .tanga-deck__geo-overlay {
+    top: 180px !important;
+    left: 24px !important;
+    right: auto !important;
+    bottom: auto !important;
+  }
+}
 
 /* Inspect: the Cinema button sits beside Evidence in one fixed group (the group takes the trigger's old position). */
 .tanga-deck .tanga-evidence-actions { position: fixed; z-index: 80; top: 22px; right: 24px; display: flex; align-items: center; gap: 8px; }
