@@ -5825,6 +5825,15 @@ export default function TangaDeckWorkbench() {
         exitKioskMode();
         return;
       }
+      if (key === 'Escape') {
+        if (isBlackout) { event.preventDefault(); setIsBlackout(false); return; }
+        if (isIndexOpen) { event.preventDefault(); setIndexOpen(false); return; }
+        if (isDisclaimerOpen) { event.preventDefault(); setIsDisclaimerOpen(false); return; }
+        if (isShortcutsOpen) { event.preventDefault(); setIsShortcutsOpen(false); return; }
+        if (isNotesOpen) { event.preventDefault(); setIsNotesOpen(false); return; }
+        if (isLayersOpen) { event.preventDefault(); setLayersOpen(false); return; }
+        if (isInspectorOpen) { event.preventDefault(); toggleInspector(); return; }
+      }
       if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'k') {
         event.preventDefault();
         if (!isCommandPaletteOpen) {
@@ -5882,18 +5891,10 @@ export default function TangaDeckWorkbench() {
       }
       if (key === '?' || key === '/') { event.preventDefault(); toggleShortcuts(); return; }
 
-      if (key === 'Escape') {
-        if (isIndexOpen) { event.preventDefault(); setIndexOpen(false); return; }
-        if (isDisclaimerOpen) { setIsDisclaimerOpen(false); return; }
-        if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
-        if (isNotesOpen)     { setIsNotesOpen(false); return; }
-        if (isBlackout)      { setIsBlackout(false); return; }
-        // Fall through to browser to leave fullscreen.
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, inspectShortcut, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
+  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, inspectShortcut, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isLayersOpen, isInspectorOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
 
   // Presenter remote (second window, same browser): commands in, chapter state out.
   const remoteApiRef = useRef({next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: inspectShortcut});

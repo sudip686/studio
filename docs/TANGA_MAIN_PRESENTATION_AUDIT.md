@@ -37,5 +37,7 @@ For each shot check the settled view and its transition. The subject, active con
 
 ## Verified interactions
 
+- [x] Restore presenter overlays in Cinema. The Cinema layout was hiding mounted overlays and the closing animation. At 1366 × 768 and 1707 × 842 in local Chrome, the Project chapter's index, shortcuts, speaker notes, blackout and command palette opened from the keyboard and closed with Escape. Escape closed the index while a button retained focus. Manual Cinema navigation stayed visible after the idle timer expired. Closing playback and kiosk behavior still need a rendered check.
+
 - [x] Mine Planning, Inspect, North and South pit. On Vercel preview `92f4750`, select each pit and toggle the highest grade band on and off. At both desktop sizes all eight selections retained the correct pit in the share URL and the 3D renderer. The four filters form two aligned rows. Screenshot at 1366 × 768: `.playwright-mcp/main-pit-inspect-1366.png`.
 - [x] Correct the South pit detail extending under the desktop side panels. The individual pit shots now fit the projected crest and floor between the side controls. The inspector keeps the pit name visible during scrolling. Local Chrome showed the South shell clear of both rails at 1366 × 768. For North and South at 1366 × 768 and 1707 × 842, operating the grade control kept the heading inside the panel and preserved the selected pit, with zero document overflow.
