@@ -891,7 +891,7 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
   drillholes: [
     {id: 'coverage', label: 'Coverage', detail: 'Full drill pattern along strike', threeAction: 'resetView'},
     {id: 'section', label: 'Section angle', detail: 'Expose depth and drilling geometry', threeAction: 'projectAngle'},
-    {id: 'intercepts', label: 'Best intercepts', detail: 'Push into the strongest reported intervals', threeAction: 'zoomIn'},
+    {id: 'intercepts', label: 'Assay detail', detail: 'Inspect recorded assay intervals at a closer scale', threeAction: 'zoomIn'},
   ],
   subsurface: [
     {id: 'plan', label: 'Mapped surface', detail: 'Read the mapped rock units draped over the 3D terrain in a north-up view', threeAction: 'geologyPlan'},
@@ -4407,8 +4407,9 @@ export default function TangaDeckWorkbench() {
     : activeMode === 'comparison' && !isExploreMode
       ? 'A closing view of the evidence assembled and the decisions that would strengthen the next study stage.'
       : modeSummary(activeMode, routeTarget, resourceFocus, tangaRankingInserted);
+  const selectedWorkMilestone = WORK_MILESTONES.find(item => item.id === selectedMilestoneId) ?? WORK_MILESTONES[0];
   const currentHeadline = activeMode === 'work_completed' && !isExploreMode
-    ? 'Work completed'
+    ? isInspectMode ? 'Work completed' : selectedWorkMilestone.title
     : activeMode === 'comparison' && !isExploreMode
       ? 'Evidence to decisions'
       : modeHeadline(activeMode, resourceFocus, tangaRankingInserted);
@@ -6049,7 +6050,21 @@ export default function TangaDeckWorkbench() {
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
       {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted}/>}
-      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity} onBookend={activeMode === 'comparison' && isLastStory ? () => setIsBookendOpen(true) : undefined} heroNote={activeMode === 'accessibility' && routeTarget === 'port' ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}` : undefined}/>}
+      {isCinemaMode && <TangaCinemaLayer
+        mode={activeMode}
+        shot={activeShot?.id}
+        step={activeStoryIndex}
+        total={STORY_STEPS.length}
+        onInspect={toggleInspectMode}
+        layers={threeVisible ? layerSettings : undefined}
+        onLayerOpacity={setLayerOpacity}
+        onBookend={activeMode === 'comparison' && isLastStory ? () => setIsBookendOpen(true) : undefined}
+        heroNote={activeMode === 'work_completed'
+          ? `${selectedWorkMilestone.date} · ${selectedWorkMilestone.source}`
+          : activeMode === 'accessibility' && routeTarget === 'port'
+            ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}`
+            : undefined}
+      />}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>

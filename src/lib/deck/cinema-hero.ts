@@ -11,6 +11,7 @@ export type CinemaHero = {
 };
 
 export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
+  work_completed: {},
   ranking: {caption: '2023 benchmark · ten reported projects'},
   'ranking/tanga-enters': {tanga: true, value: '#5', caption: 'Tanga in this benchmark set'},
   tanzania: {value: '72', unit: 'km', caption: 'to Tanga Port'},
