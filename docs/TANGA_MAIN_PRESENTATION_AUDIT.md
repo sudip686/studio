@@ -1,0 +1,36 @@
+# Tanga desktop presentation review
+
+Baseline: GitHub main at `1ae95b8`, 29 November 2026. The chapter order comes from the presentation navigator. The shot IDs below come from `STORY_SHOTS` in `TangaDeckWorkbench.tsx`.
+
+## Design direction
+
+Keep the scene in focus. An overview establishes location and scale. A detail shot answers one question and leaves its controls within reach. Preserve the exact colour key while orbiting, and preserve the viewer's chosen subject when a filter changes.
+
+EcoGraf's Epanko presentation pairs a whole-site aerial with labelled machinery views. Use that sequence for Tanga's conceptual plant, following the material from feed to concentrate. [EcoGraf, page 18](https://www.ecograf.com.au/wp-content/uploads/2026/11/3156984.pdf)
+
+VRIFY's presenter guide uses a saved camera angle to recover the authored shot after live exploration. Use that principle for return-to-overview and selected-feature controls. [VRIFY presenter guide](https://help.vrify.com/en/articles/12120430-presentation-success-guide)
+
+Black Rock Mining publishes its Mahenge project film alongside the investor presentations. Use the film as a reference when reviewing how changes of scale tell the project story. Shot timing and camera paths still require visual review. [Mahenge project film](https://blackrockmining.com.au/mahenge-graphite-project-video/)
+
+Esri's sidecar pairs the map with a docked narrative panel and lets a reader change its subject in place. Check longer evidence panels against this pattern, especially pit grade selection and sample results. [ArcGIS StoryMaps](https://storymaps.arcgis.com/stories/82509aafc8ba435f8c1264122d299763)
+
+## Chapter and mode checklist
+
+Tick a cell only after inspecting the rendered scene at 1366 × 768 and 1707 × 842. Record the browser, revision, shot, interaction and evidence. Check direct entry, in-deck navigation and return from exploration. In kiosk mode also check idle advance, interaction and exit. For presenter controls check notes, layers, sources, index, fullscreen, blackout and return wherever offered. Intentional dialogs must receive focus, close reliably and restore access to the triggering control.
+
+| Chapter | Authored shots | Detail to operate | Story | Explore | Inspect | Tour / kiosk |
+|---|---|---|---|---|---|---|
+| Project | licence, tested-ground | Finding the project and reading the footprint | [ ] | [ ] | [ ] | [ ] |
+| Regional setting | country, tanga | Coast and project remain identifiable during zoom | [ ] | [ ] | [ ] | [ ] |
+| Work completed | drilling, survey, resource, testwork | Milestone photo, caption and report | [ ] | [ ] | [ ] | [ ] |
+| Topography | relief, raking-light | Slope, elevation profile and surface opacity | [ ] | [ ] | [ ] | [ ] |
+| Drilling | coverage, section, intercepts | Selected hole, interval, camera and layers | [ ] | [ ] | [ ] | [ ] |
+| Geology | plan, relief, framework, section | Toggle individual units, tilt and reveal interpreted depth | [ ] | [ ] | [ ] | [ ] |
+| Resource | resource, grade, section | Grade filter, category, section and reported figures | [ ] | [ ] | [ ] | [ ] |
+| Peer comparison | baseline, tanga-enters | Select a globe marker or row, reveal Tanga and read reporting basis | [ ] | [ ] | [ ] | [ ] |
+| Mine planning | shell, pit-blocks, north-pit, south-pit, waste, feed, plant, services, tailings, campus | Both pits, grade filters, facility selection and site tour | [ ] | [ ] | [ ] | [ ] |
+| Metallurgy | samples | Plant overview, individual process stages, roof opening, testwork and end uses | [ ] | [ ] | [ ] | [ ] |
+| Logistics | corridor, coastal-link | Select each route and read the distance basis | [ ] | [ ] | [ ] | [ ] |
+| Closing | site, port-link, decisions | Site-to-coast move, decision links, share and replay | [ ] | [ ] | [ ] | [ ] |
+
+For each shot check the settled view and its transition. The subject, active control and navigation must remain visible. Check keyboard access, pointer hit targets, clipped text, focus restoration, panel scroll, reduced motion and scene readiness. Capture overlaps before and after a fix. Record unsupported mode combinations explicitly. A chapter-entry screenshot covers only the opening shot.

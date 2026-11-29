@@ -1422,6 +1422,11 @@ body.tanga-body:has(.tanga-deck) { min-width:0; }
 .tanga-compact-grade-key>div>span{display:flex;align-items:center;gap:5px;font-size:9px;color:#dce2e2;white-space:nowrap}
 .tanga-compact-grade-key i{display:block;width:9px;height:9px;border-radius:2px}
 .tanga-pit-grade-key>div{gap:7px}
+.tanga-story-panel--concept .tanga-pit-grade-key>div[role="group"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
 .tanga-pit-grade-filter{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 8px;border:1px solid #617482;border-radius:7px;background:#1b2b34;color:#dce2e2;font:inherit;font-size:9px;white-space:nowrap;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease}
 .tanga-pit-grade-filter:hover:not(:disabled){border-color:#e4ae75;background:#2c363b;color:#fff0dc}
 .tanga-pit-grade-filter[aria-pressed="true"]{border-color:#f0b979;background:#493b2b;color:#fff0dc;box-shadow:inset 0 0 0 1px #f0b97955}

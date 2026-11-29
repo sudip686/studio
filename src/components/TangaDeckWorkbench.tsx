@@ -7351,7 +7351,15 @@ export default function TangaDeckWorkbench() {
         pitBlocksStatus={activeMode==='mine_planning'&&threeLoadReport.message.toLowerCase().includes('source block model unavailable')?'error':activeMode==='mine_planning'&&threeLoadReport.message.toLowerCase().includes('loading source block cells')?'loading':'ready'}
         pitBlockFocusIndex={pitBlockFocusIndex}
         pitGradeFocus={pitGradeFocus}
-        onPitGradeFocusChange={grade=>{setPitGradeFocus(grade);if(grade&&activeMode==='mine_planning'&&activeShot?.id!=='pit-blocks'){setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(Math.max(0,STORY_SHOTS.mine_planning.findIndex(shot=>shot.id==='pit-blocks')));issueThreeCameraCommand('revealPitBlocks');}}}
+        onPitGradeFocusChange={grade => {
+          setIsAutoplay(false);
+          setIsExecutiveTour(false);
+          setPitGradeFocus(grade);
+          const inspectingPit = ['pit-blocks', 'north-pit', 'south-pit'].includes(activeShot?.id ?? '');
+          if (grade && activeMode === 'mine_planning' && !inspectingPit) {
+            applyStoryShot('mine_planning', STORY_SHOTS.mine_planning.findIndex(shot => shot.id === 'pit-blocks'));
+          }
+        }}
         onInspectPlant={activeMode === 'mine_planning' && threeLoadReport.scene === 'ready' ? () => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(STORY_SHOTS.mine_planning.findIndex(shot=>shot.id==='plant'));issueThreeCameraCommand('plantDetail',undefined,undefined,{stage:'all',roofOpen:false});} : undefined}
         onPlantProcessFocus={activeMode === 'mine_planning' && threeLoadReport.scene === 'ready' ? (stage,roofOpen) => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(Math.max(0,STORY_SHOTS.mine_planning.findIndex(shot=>shot.id==='plant')));issueThreeCameraCommand('plantDetail',undefined,undefined,{stage,roofOpen});} : undefined}
         sceneMotionPaused={sceneMotionPaused}
