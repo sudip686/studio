@@ -14,6 +14,12 @@ import {configurePresentationRenderer, sizePresentationRenderer} from '@/lib/dec
 import {loadStudioLighting} from '@/lib/deck/studio-lighting';
 import {createMetallurgyLandscape} from '@/lib/deck/metallurgy-landscape';
 import {lowPowerPresentation} from '@/lib/deck/cinematic-style';
+import {createPostStack, type PostStack} from '@/lib/deck/post-stack';
+
+// Cinema look: dark blueprint ground, cool rim light, emissive cyan edges with bloom.
+const BLUEPRINT_BG = new THREE.Color('#05080b');
+const BLUEPRINT_EDGE = 0x6fe0ff;
+const BLUEPRINT_TINT = new THREE.Color(0x10202a);
 
 const PROCESS = [
   {id: 'feed', title: 'Feed & crushing', short: 'Feed', point: [-44, 8, -8] as const, hasRoof: true, input: 'Mine feed', output: 'Prepared feed', description: 'Receive and crush conceptual mine feed, then carry prepared material toward milling.', motion: 'Feed advances on the receiving conveyor.', basis: 'IMO Appendix D · A.1: laboratory stage crushing and sample splitting. Conveyor, industrial equipment and layout are conceptual.'},
@@ -140,7 +146,8 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
     // A brighter, neutral exhibit recipe keeps the architectural shells and
     // process equipment readable against the ground without washing out their
     // materials. These lights stay fixed in site space while the camera orbits.
-    scene.add(new THREE.HemisphereLight(0xf1f8ff, 0x697778, 1.15));
+    const hemi = new THREE.HemisphereLight(0xf1f8ff, 0x697778, 1.15);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
     sun.position.set(-460, 440, 290); sun.castShadow = true;
     sun.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
@@ -148,6 +155,69 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
     sun.shadow.camera.top = 185; sun.shadow.camera.bottom = -185; sun.shadow.camera.far = 1500; sun.shadow.normalBias = .06;
     scene.add(sun);
     const fill = new THREE.DirectionalLight(0xc6ddf4, .68); fill.position.set(400, 180, -350); scene.add(fill);
+    const rim = new THREE.DirectionalLight(0x4cc9ff, 0); rim.position.set(-420, 260, -520); scene.add(rim);
+
+    // Blueprint look, applied only while the deck is in Cinema so Inspect keeps the daylight exhibit.
+    let blueprintOn = false, edgesBuilt = false, postStack: PostStack | null = null, lastRatio = 1;
+    const edgeGeometries: THREE.BufferGeometry[] = [];
+    const edgeMaterial = new THREE.LineBasicMaterial({color: BLUEPRINT_EDGE, transparent: true, opacity: .75, toneMapped: false});
+    const blueprintGrid = new THREE.GridHelper(1400, 70, 0x2a7fa0, 0x12303c);
+    blueprintGrid.position.y = overviewBounds.min.y - .2; blueprintGrid.visible = false; scene.add(blueprintGrid);
+    function buildEdges() {
+      edgesBuilt = true;
+      plant.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry || mesh.userData.plantRoof) return;
+        if ((mesh.geometry.attributes.position?.count ?? 0) > 6000) return;
+        const edges = new THREE.EdgesGeometry(mesh.geometry, 28);
+        edgeGeometries.push(edges);
+        const line = new THREE.LineSegments(edges, edgeMaterial);
+        line.userData.blueprintEdge = true;
+        mesh.add(line);
+      });
+    }
+    // Light concrete (the plant pad and slabs) blows out under bloom; hold it to a dark blueprint tone.
+    const concreteStates: Array<{material: THREE.MeshStandardMaterial; color: THREE.Color; emissive: THREE.Color; roughness: number}> = [];
+    function collectConcrete() {
+      const seen = new Set<THREE.Material>();
+      const consider = (mesh: THREE.Mesh) => {
+        const material = mesh.material;
+        if (Array.isArray(material) || seen.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return;
+        seen.add(material);
+        concreteStates.push({material, color: material.color.clone(), emissive: material.emissive.clone(), roughness: material.roughness});
+      };
+      const pad = plant.getObjectByName('Plant pad') as THREE.Mesh | undefined;
+      if (pad?.isMesh) consider(pad);
+      // Every other light surface (cladding, roofs, slabs) would also blow out under bloom.
+      plant.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material) || mesh.userData.blueprintEdge) return;
+        const material = mesh.material as THREE.MeshStandardMaterial;
+        const lum = material.color ? (material.color.r + material.color.g + material.color.b) / 3 : 0;
+        if (lum > .3) consider(mesh);
+      });
+    }
+    function applyBlueprint(on: boolean) {
+      blueprintOn = on;
+      if (!concreteStates.length) collectConcrete();
+      element!.dataset.blueprintMaterials = String(concreteStates.length);
+      concreteStates.forEach(({material, color, emissive, roughness}) => {
+        if (on) { material.color.copy(color).multiplyScalar(.14).lerp(BLUEPRINT_TINT, .55); material.emissive.set(0x02080c); material.roughness = .8; }
+        else { material.color.copy(color); material.emissive.copy(emissive); material.roughness = roughness; }
+      });
+      if (on && !edgesBuilt) buildEdges();
+      plant.traverse(object => { if (object.userData.blueprintEdge) object.visible = on; });
+      hemi.intensity = on ? .28 : 1.15; hemi.color.set(on ? 0x6fa8c8 : 0xf1f8ff); hemi.groundColor.set(on ? 0x0b1218 : 0x697778);
+      sun.intensity = on ? .7 : 2.2; fill.intensity = on ? .2 : .68; rim.intensity = on ? 3.4 : 0;
+      blueprintGrid.visible = on;
+      if (on && !lowPower) {
+        postStack ??= createPostStack(renderer, scene, camera, 'high', {exposure: 1.1, bloomStrength: .9, bloomThreshold: .15});
+        postStack?.setSize(element!.clientWidth, element!.clientHeight, lastRatio);
+      } else {
+        configurePresentationRenderer(renderer, 'metallurgy');
+      }
+      dirty = true;
+    }
 
     const target = new THREE.Vector3(), fromTarget = new THREE.Vector3(), destination = new THREE.Vector3(), fromPosition = new THREE.Vector3(), approachPosition = new THREE.Vector3();
     // Lower the overview orbit to show more façade and spread the campus across
@@ -317,6 +387,8 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
       if (width === canvasWidth && height === canvasHeight) { dirty = true; return; }
       canvasWidth = width; canvasHeight = height;
       const ratio = sizePresentationRenderer(renderer, width, height, window.devicePixelRatio || 1, lowPower ? 1 : 2);
+      lastRatio = ratio;
+      postStack?.setSize(width, height, ratio);
       element.dataset.renderScale = ratio.toFixed(2);
       camera.aspect = width / height; camera.updateProjectionMatrix();
       if (endUseRouteRef.current) showEndUse(endUseRouteRef.current, false);
@@ -467,8 +539,17 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
           dirty = true;
         }
         controls.update();
+        const wantBlueprint = plant.visible && element.closest('.tanga-deck--cinema') !== null;
+        if (wantBlueprint !== blueprintOn) applyBlueprint(wantBlueprint);
+        if (blueprintOn) {
+          // Other code paths reset the sky and ground; hold the blueprint ground each frame.
+          scene.background = BLUEPRINT_BG;
+          if (scene.fog) scene.fog.color.copy(BLUEPRINT_BG);
+          ground.visible = false;
+        }
         if (!contextLost && (dirty || animateProcess || tween)) {
-          renderer.render(scene, camera); dirty = false;
+          if (blueprintOn && postStack) postStack.render(elapsed); else renderer.render(scene, camera);
+          dirty = false;
           element.dataset.cameraPosition = JSON.stringify(camera.position.toArray());
           element.dataset.cameraTarget = JSON.stringify(controls.target.toArray());
           element.dataset.processTime = elapsed.toFixed(3);
@@ -508,6 +589,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
           }
         });
         geometries.forEach(geometry => geometry.dispose()); materials.forEach(entry => entry.dispose());
+        edgeGeometries.forEach(geometry => geometry.dispose()); edgeMaterial.dispose(); postStack?.dispose();
         sun.shadow.dispose(); renderer.dispose(); renderer.forceContextLoss();
       }
       renderer.domElement.remove();

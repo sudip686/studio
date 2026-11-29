@@ -1,5 +1,6 @@
 'use client';
 
+import {createPostStack, resolvePostQuality} from '@/lib/deck/post-stack';
 import {TGC_GRADE_BINS, ASSAY_INTERVAL_BINS} from '@/lib/deck/grade-legend';
 
 import {useEffect, useRef, useState} from 'react';
@@ -39,6 +40,7 @@ import {
   type Intercept,
 } from '@/lib/assay/intercepts';
 import {DEFAULT_LAYER_SETTINGS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
+import TangaTransparency from './TangaTransparency';
 import {placeLabels, type LabelCandidate, type Rect} from '@/lib/labels/declutter';
 
 // Keep the detailed factory model and downstream end-use scenes out of the
@@ -320,11 +322,15 @@ type TangaThreeGeologySceneProps = {
    */
   labelDensity?: LabelDensity;
   layerSettings?: DeckLayerSettings;
+  /** Drives the Transparency control in the Inspect controller column. */
+  onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
   pitGradeFocus?: string | null;
   pitBlocksFocus?: boolean;
   terrainCompare?: {enabled: boolean; split: number};
   onTerrainCompareSplit?: (split: number) => void;
   inspectionMode?: boolean;
+  /** Cinema presentation: raking oblique framing for the mapped-surface stage. */
+  cinematic?: boolean;
   onInspectEvidence?: () => void;
   onRetry?: () => void;
   selectedGeologyUnit?: string | null;
@@ -1052,10 +1058,9 @@ function terrainOpacityForView(mode: GeologyMode, view: SurfaceCameraView, pitBl
 
   // The default three-quarter view, where most of the deck is presented.
   if (mode === 'subsurface') return 0.28;
-  // The drilling chapter opens like a satellite map. Its recorded holes sit
-  // just beneath the near-opaque surface; the opacity control remains
-  // available when viewers want to inspect the traces more directly.
-  if (mode === 'drillholes') return 0.92;
+  // The drilling chapter opens like a satellite map, with the surface translucent
+  // enough (0.5) for the recorded holes beneath it to read.
+  if (mode === 'drillholes') return 0.5;
   if (mode === 'resource') return 0.32;
 if (mode === 'mine_planning') return 1;
   return 1;
@@ -1093,9 +1098,17 @@ function makeCameraShot(
     fov: options.fov,
     drift: options.drift,
     yawDrift: options.yawDrift,
-    flySeconds: options.flySeconds,
+    flySeconds: Math.min(4, Math.max(2.5, options.flySeconds)),
   };
 }
+
+// Cinema mapped-surface frame, tuned by measuring the lit slab at 1366x768: ~0.3 fills the frame with
+// the terrain slab (it runs off the bottom edge, where the mask and title scrim fall off) and the
+// screen-up shift keeps the lower-left title zone dimmer than the slab.
+const CINEMATIC_RELIEF_FRAME = 0.3;
+const CINEMATIC_RELIEF_SHIFT = 0.13;
+// Share of the frame width the two pits should span in the Cinema mine-plan overview.
+const CINEMATIC_PIT_FILL = 0.63; // tuned: yields ~55% measured
 
 function cameraShotForMode(mode: GeologyMode, lowCamera: boolean): CameraShot {
   if (mode === 'topography') {
@@ -1161,7 +1174,7 @@ function cameraShotForMode(mode: GeologyMode, lowCamera: boolean): CameraShot {
     // opening at the near-horizon angle used by the earlier low oblique shot.
     return makeCameraShot(
       new THREE.Vector3(-4200, 5100, 5700),
-      new THREE.Vector3(-1750, 2800, 3020),
+      new THREE.Vector3(-700, 650, 1150),
       new THREE.Vector3(100, -125, -90),
       {fov: 42, lift: 240, drift: new THREE.Vector3(18, 5, 14), yawDrift: 0.005, flySeconds: 3.6}
     );
@@ -2339,11 +2352,13 @@ export default function TangaThreeGeologyScene({
   onLoadState,
   labelDensity = 'key',
   layerSettings = DEFAULT_LAYER_SETTINGS,
+  onLayerOpacity,
   pitGradeFocus = null,
   pitBlocksFocus = false,
   terrainCompare = {enabled: false, split: 50},
   onTerrainCompareSplit,
   inspectionMode = false,
+  cinematic = false,
   onRetry,
   selectedGeologyUnit = null,
   hiddenGeologyUnits = [],
@@ -2599,6 +2614,8 @@ export default function TangaThreeGeologyScene({
   const layerSettingsRef = useRef<DeckLayerSettings>(layerSettings);
   const terrainCompareRef = useRef(terrainCompare);
   terrainCompareRef.current = terrainCompare;
+  const cinematicRef = useRef(cinematic);
+  cinematicRef.current = cinematic;
   const stageRef = useRef<THREE.Object3D | null>(null);
   useEffect(() => {
     layerSettingsRef.current = layerSettings;
@@ -2688,15 +2705,9 @@ export default function TangaThreeGeologyScene({
     // Left transparent (background = null) would show the page's black through,
     // which is what flattened the scene before.
     const subsurfaceStudio = ['drillholes','subsurface','resource'].includes(mode);
-    // The mapped-geology chapter reads as a field atlas: keep a warm, bright
-    // neutral beyond the finite survey footprint so colored source units and
-    // the registered terrain edge remain easy to distinguish. Other evidence
-    // chapters retain their darker studio horizon.
-    // Keep a daylight field-atlas feel while giving the translucent terrain
-    // and pale mapped units enough tonal separation to read as 3D relief.
-    // This only changes the geology chapter's sky/fog backdrop; unit colors,
-    // terrain textures, and interpreted geometry remain source-derived.
-    const sceneSky = mode==='subsurface' ? 0xd0d0c9 : subsurfaceStudio ? 0x3c4650 : SKY_COLOR;
+    // Host-rock chapter uses the graphite base (#0B0D10) like every other
+    // evidence chapter; the mapped units drape on the terrain patch against it.
+    const sceneSky = mode==='subsurface' ? 0x0b0d10 : subsurfaceStudio ? 0x3c4650 : SKY_COLOR;
     scene.background = new THREE.Color(sceneSky);
     // Fog tinted to the sky so distant ground fades into the horizon instead of
     // ending on a hard cut.
@@ -3043,6 +3054,10 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
     configurePresentationRenderer(renderer, mode);
+    // After the chapter renderer defaults, so the post stack's tone mapping and exposure win.
+    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower), mode === 'drillholes' ? {exposure: 1.25, bloomStrength: 0.7, bloomThreshold: 0.55} : {});
+    host.dataset.postStack = postStack ? 'high' : 'basic';
+    host.dataset.postExposure = String(renderer.toneMappingExposure);
     host.dataset.depthBuffer = 'adaptive-perspective';
     host.dataset.depthNear = camera.near.toFixed(1);
     renderer.shadowMap.enabled = mode === 'mine_planning';
@@ -3218,7 +3233,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         return;
       }
 
-      if (command.action === 'geologyPlan' && mode === 'subsurface') {
+      if (command.action === 'geologyPlan' && mode === 'subsurface' && !cinematicRef.current) {
         geologyPlan = true; geologyOblique = false; geologyDepthBlend=0; scene.fog = null;
         setMappedSurfaceStage(true);
         // Reveal each source-map class in place over the terrain. This is a
@@ -3250,7 +3265,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         setStatus('Digitized rock polygons on terrain · north-up · approximate source-grid registration');
         return;
       }
-      if (command.action === 'geologyTilt' && mode === 'subsurface') {
+      if ((command.action === 'geologyTilt' || (command.action === 'geologyPlan' && cinematicRef.current)) && mode === 'subsurface') {
+        const rakingFromPlan = command.action === 'geologyPlan';
+        const cinematicFrame = cinematicRef.current;
         // The orthographic plan and perspective overhead view have matching
         // spans. Tilt the mapped surface before showing a separate model.
         leaveGeologyPlan(true);
@@ -3262,7 +3279,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // Keep the complete map footprint in view as it tilts. The old relief
         // shot used the underground model's tighter bounds, cropping the map
         // and making the terrain read like a texture sheet.
-        const reliefPitch = THREE.MathUtils.degToRad(camera.aspect < .85 ? 25 : 50);
+        const reliefPitch = THREE.MathUtils.degToRad(camera.aspect < .85 ? 25 : cinematicFrame ? (rakingFromPlan ? 28 : 40) : 50);
         const reliefFov = THREE.MathUtils.degToRad(camera.fov);
         const mappedSpan = Math.max(geologyPlanExtent.z, geologyPlanExtent.x / Math.max(.5, camera.aspect));
         // Preserve the full map on desktop while keeping the terrain plate clear
@@ -3270,12 +3287,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // overlap less at wider screens, so retain the tighter existing frame
         // on narrow layouts until the separate device pass.
         const desktopReliefFrame = camera.aspect > 1.3;
-        const reliefDistance = mappedSpan / (2 * Math.tan(reliefFov / 2)) * (desktopReliefFrame ? 1.71 : 1.45);
+        const reliefDistance = mappedSpan / (2 * Math.tan(reliefFov / 2)) * (desktopReliefFrame ? (cinematicFrame ? CINEMATIC_RELIEF_FRAME : 1.71) : 1.45);
         const reliefDirection = cameraShot.to.clone().sub(cameraShot.target);
         reliefDirection.y = 0;
         if (reliefDirection.lengthSq() < 1) reliefDirection.set(.7, 0, .85);
         reliefDirection.normalize();
-        const reliefAnchor = mappedReliefAnchor ?? geologyPlanTarget;
+        // Cinema aims at the terrain surface itself; the mapped bounds' centre can sit well below it.
+        const reliefAnchor = cinematicFrame ? new THREE.Vector3(geologyPlanTarget.x, DEFAULT_CAMERA_TARGET.y, geologyPlanTarget.z) : (mappedReliefAnchor ?? geologyPlanTarget);
         const reliefPosition = reliefAnchor.clone()
           .addScaledVector(reliefDirection, reliefDistance * Math.cos(reliefPitch))
           .add(new THREE.Vector3(0, reliefDistance * Math.sin(reliefPitch), 0));
@@ -3285,7 +3303,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           const reliefForward = reliefTarget.clone().sub(reliefPosition).normalize();
           const reliefRight = reliefForward.clone().cross(camera.up).normalize();
           const reliefScreenUp = reliefRight.clone().cross(reliefForward).normalize();
-          safeAreaShift = reliefDistance * .035;
+          safeAreaShift = reliefDistance * (cinematicFrame ? CINEMATIC_RELIEF_SHIFT : .035);
           reliefPosition.addScaledVector(reliefScreenUp, -safeAreaShift);
           reliefTarget.addScaledVector(reliefScreenUp, -safeAreaShift);
         }
@@ -3366,6 +3384,28 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const bounds = new THREE.Box3();
         for (const pit of sitePlan.pits) {
           for (const [x,z] of pit.ring) bounds.expandByPoint(stage.localToWorld(new THREE.Vector3(x,pit.surface,z)));
+        }
+        if (cinematicRef.current) {
+          // Cinema: frame the two pits alone, low and oblique, so they fill about 55% of the width.
+          const pitCentre = bounds.getCenter(new THREE.Vector3());
+          const pitSize = bounds.getSize(new THREE.Vector3());
+          const lowFov = 40;
+          const lowTangent = Math.tan(THREE.MathUtils.degToRad(lowFov) / 2);
+          const horizontalSpan = Math.hypot(pitSize.x, pitSize.z);
+          const lowDistance = Math.max(120, horizontalSpan / (CINEMATIC_PIT_FILL * 2 * lowTangent * camera.aspect));
+          const lowDirection = new THREE.Vector3(1, .34, .62).normalize();
+          scheduleCameraTween(pitCentre.clone().addScaledVector(lowDirection, lowDistance), pitCentre, 1.5, lowFov);
+          // Diagnostic: share of the frame the pit footprints span once the tween settles.
+          const framedPits = sitePlan.pits;
+          window.setTimeout(() => {
+            const screenBox = new THREE.Box2();
+            for (const pit of framedPits) for (const [x, z] of pit.ring) {
+              const p = stage.localToWorld(new THREE.Vector3(x, pit.surface, z)).project(camera);
+              screenBox.expandByPoint(new THREE.Vector2(p.x, p.y));
+            }
+            host.dataset.pitFrame = JSON.stringify({w: +((screenBox.max.x - screenBox.min.x) / 2).toFixed(2), h: +((screenBox.max.y - screenBox.min.y) / 2).toFixed(2)});
+          }, 1800);
+          return true;
         }
         if (processPlant) bounds.expandByObject(processPlant);
         if (feedAnchor) bounds.expandByPoint(stage.localToWorld(feedAnchor.clone()));
@@ -4620,7 +4660,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       resourceDrillOrder.forEach((segment, index) => {
         const start = registeredDrillPoint(segment, 'from', terrainResources, drillSurfaceOffsets);
         const end = registeredDrillPoint(segment, 'to', terrainResources, drillSurfaceOffsets);
-        makeDrillTubeMatrix(start, end, tubeMatrix, mode === 'resource' ? 1.85 : 2.15);
+        makeDrillTubeMatrix(start, end, tubeMatrix, mode === 'resource' ? 1.85 : mode === 'drillholes' ? 6 : 2.15);
         traceMesh.setMatrixAt(index, tubeMatrix);
       });
       if(mode==='resource')traceMesh.count=0;
@@ -4697,7 +4737,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         segments.forEach((segment, index) => {
           const start = registeredDrillPoint(segment, 'from', terrainResources, drillSurfaceOffsets);
           const end = registeredDrillPoint(segment, 'to', terrainResources, drillSurfaceOffsets);
-          const radius = bin.key === 'very-high' ? 8.8 : bin.key === 'high' ? 7.4 : bin.key === 'medium' ? 6.1 : 4.8;
+          const radius = (bin.key === 'very-high' ? 8.8 : bin.key === 'high' ? 7.4 : bin.key === 'medium' ? 6.1 : 4.8) * (mode === 'drillholes' ? 2.2 : 1);
           makeDrillTubeMatrix(start, end, tubeMatrix, radius);
           mesh.setMatrixAt(index, tubeMatrix);
         });
@@ -5755,7 +5795,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       camera.aspect = w / h;
       if(mode==='metallurgy')camera.setViewOffset(w,h,Math.min(200,w*.16),0,w,h);
       camera.updateProjectionMatrix();
-      host.dataset.renderScale = sizePresentationRenderer(renderer, w, h, window.devicePixelRatio || 1, lowPower ? 1 : 1.25).toFixed(2);
+      const renderScale = sizePresentationRenderer(renderer, w, h, window.devicePixelRatio || 1, lowPower ? 1 : 1.25);
+      postStack?.setSize(w, h, renderScale);
+      host.dataset.renderScale = renderScale.toFixed(2);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(host);
@@ -6536,7 +6578,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         renderer.render(scene, camera);
         renderer.setScissorTest(false);
         for (const mesh of [...terrainMeshes,...terrainOccluders]) showConceptTerrain(mesh.geometry, conceptSurfaceVisible);
-      } else if (!wasContextLost) renderer.render(scene,camera);
+      } else if (!wasContextLost) { if (postStack) postStack.render(clock.getElapsedTime()); else renderer.render(scene,camera); }
       frame = requestAnimationFrame(animate);
     };
     animate();
@@ -6571,6 +6613,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         disposeObject(scene);
         key.shadow.map?.dispose();
         key.shadow.mapPass?.dispose();
+        postStack?.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
       }
@@ -6938,7 +6981,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           <span aria-hidden="true">▦</span><strong>UTM 37S</strong><span>1 km grid</span><small>Approximate map registration</small>
         </div>}
         <details ref={cameraMenuRef} className="tanga-camera-menu" onKeyDown={event=>event.stopPropagation()}>
-          <summary>{mode === 'topography' ? 'Camera' : 'Camera &amp; surface'}</summary>
+          <summary>{mode === 'topography' ? 'Camera' : 'Camera & surface'}</summary>
           {mode !== 'topography' && surfaceControl}
         <div className="tanga-three__camera-tools" role="group" aria-label="3D camera controls">
           <button type="button" disabled={!sceneReady} onClick={() => {
@@ -6965,6 +7008,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           {!inspectionMode && ['topography','subsurface','mine_planning'].includes(mode) && <button className="tanga-three__inspect-toggle" type="button" aria-label={mode==='subsurface'?(inspectionOpen?'Close inspection tools':'Inspection tools'):undefined} title={mode==='subsurface'?'Geology inspection tools':undefined} aria-expanded={inspectionOpen} onClick={() => setInspectionOpen(open => !open)}>{mode==='subsurface'?(inspectionOpen?'Close tools':'Inspect'):(inspectionOpen ? 'Close inspection tools' : mode==='mine_planning' ? 'Mine sequence & tools' : 'Inspection tools')}</button>}
         </div>
         </details>
+        {onLayerOpacity && mode !== 'metallurgy' && <TangaTransparency layers={layerSettings} onOpacity={onLayerOpacity} variant="inspect"/>}
         {mode==='drillholes' && <div className="tanga-drill-journey-primary">
           <button type="button" disabled={!sceneReady || !journeyHole} onClick={() => {
             window.dispatchEvent(new Event('tanga:manual-exploration'));

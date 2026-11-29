@@ -17,7 +17,7 @@ const MINE_PLANT_FOCUSES=[
   ['thickening','Thickener & water'],['dewatering','Filter press & dryer'],['product','Product handling'],
 ] as const;
 
-export function TangaEvidenceDrawer({chapter, exploring, onExplore}: {chapter: TangaChapterId; exploring: boolean; onExplore: () => void}) {
+export function TangaEvidenceDrawer({chapter, exploring, onExplore, onCinema}: {chapter: TangaChapterId; exploring: boolean; onExplore: () => void; onCinema?: () => void}) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -30,9 +30,12 @@ export function TangaEvidenceDrawer({chapter, exploring, onExplore}: {chapter: T
   }, [open]);
 
   return <>
-    <button ref={triggerRef} className="tanga-evidence-trigger" type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-      <BookOpen size={15} aria-hidden="true"/> Evidence
-    </button>
+    <div className="tanga-evidence-actions">
+      {onCinema && <button className="tanga-cinema-return" type="button" onClick={onCinema} aria-keyshortcuts="I" title="Back to Cinema (I)">Cinema <kbd>I</kbd></button>}
+      <button ref={triggerRef} className="tanga-evidence-trigger" type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
+        <BookOpen size={15} aria-hidden="true"/> Evidence
+      </button>
+    </div>
     {open && <div className="tanga-evidence-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section className="tanga-evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="tanga-evidence-title" onKeyDown={event=>{
         event.stopPropagation();
@@ -151,11 +154,14 @@ export function TangaChapterStoryPanel({chapter, onOpenSurvey, onTerrainToolsMou
   if (chapter === 'drillholes') return <aside className="tanga-story-panel tanga-story-panel--drill" aria-label="Drilling evidence">
     <div className="tanga-story-panel__eyebrow">OBSERVATION · DRILL CORE</div>
     <h2>Inside the drill core</h2>
-    <p className="tanga-story-panel__intro">Intervals show recorded TGC grades. Use Below ground to inspect trace placement.</p>
+    <p className="tanga-story-panel__intro">Intervals show recorded TGC grades. Use the Below ground view to inspect trace placement.</p>
     {onToggleSceneMotion&&<SceneMotionControl paused={sceneMotionPaused} onToggle={onToggleSceneMotion}/>}
     <div className="tanga-compact-grade-key" aria-label="Recorded interval TGC legend"><span>RECORDED INTERVAL TGC</span><div>{ASSAY_INTERVAL_BINS.map(bin=><span key={bin.key}><i style={{background:bin.color}}/>{bin.label}</span>)}</div></div>
     <div className="tanga-story-inline-note">100 diamond drillholes described in AMC MRE §3.2</div>
-    <p className="tanga-story-datum-note">Collars sit on the displayed terrain. Traces use recorded elevations; the vertical datum still needs verification.</p>
+    <details className="tanga-story-datum-note tanga-story-datum-note--collapsible">
+      <summary>Datum note</summary>
+      Collars sit on the displayed terrain. Traces use recorded elevations; the vertical datum still needs verification.
+    </details>
     <details className="tanga-drill-source">
       <summary>View core photograph</summary>
       <figure>

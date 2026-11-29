@@ -1,0 +1,254 @@
+/* Cinema / Inspect mode. Default (Cinema): title + hero number + hairline
+   progress only. Inspect (key I) restores the existing panels. Loaded last. */
+.tanga-deck--cinema > *:not(
+  .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
+  .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
+  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+) { display: none !important; }
+
+.tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
+.tanga-deck--cinema .tanga-deck__title > p,
+.tanga-deck--cinema .tanga-deck__title > .tanga-deck__facts,
+.tanga-deck--cinema .tanga-deck__title > .tanga-deck__route-readout { display: none; }
+
+.tanga-cinema { position: absolute; inset: 0; z-index: 30; pointer-events: none; color: #e6e1d8; }
+.tanga-cinema__hero { position: absolute; right: var(--cinema-margin, 6vw); bottom: var(--cinema-bottom, 11vh); text-align: right; animation: tanga-cinema-in .9s ease both; }
+.tanga-cinema__number { margin: 0; font-family: var(--font-display); font-stretch: var(--font-display-stretch); font-size: var(--type-hero); line-height: .9; font-weight: 600; letter-spacing: -.02em; }
+.tanga-cinema__number small { margin-left: .15em; font-size: .35em; font-weight: 400; opacity: .7; }
+.tanga-cinema__caption, .tanga-cinema__tag { margin: .6em 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.tanga-cinema__tag { display: inline-block; padding: .3em .8em; border: 1px solid currentColor; border-radius: 2px; opacity: 1; }
+.tanga-cinema__tools { position: absolute; right: 24px; top: 20px; display: flex; gap: 8px; pointer-events: none; }
+.tanga-cinema__inspect { pointer-events: auto; padding: 8px 14px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: inherit; background: transparent; border: 1px solid rgba(230,225,216,.25); border-radius: 2px; cursor: pointer; opacity: .55; transition: opacity .2s; }
+.tanga-cinema__inspect:hover, .tanga-cinema__inspect:focus-visible { opacity: 1; }
+.tanga-cinema__inspect kbd { margin-left: 6px; font: inherit; opacity: .6; }
+.tanga-cinema__progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(230,225,216,.12); }
+.tanga-cinema__progress i { display: block; height: 100%; background: rgba(230,225,216,.85); transform-origin: left; transition: transform .6s ease; }
+@keyframes tanga-cinema-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tanga-cinema__hero { animation: none; } .tanga-cinema__progress i { transition: none; } }
+
+/* Cinema owns the title. hud.css hides it globally and globals.css pins it with
+   !important, so these rules out-specify both (.tanga-deck.tanga-deck--cinema). */
+.tanga-deck.tanga-deck--cinema {
+  --cinema-base: var(--base, #0B0D10); --cinema-margin: 6vw; --cinema-bottom: 11vh;
+  background: var(--cinema-base) !important;
+}
+.tanga-deck.tanga-deck--cinema .tanga-three,
+.tanga-deck.tanga-deck--cinema .tanga-three__canvas { background: var(--cinema-base) !important; }
+.tanga-deck.tanga-deck--cinema::after { content: ''; position: absolute; inset: 0; z-index: 20; pointer-events: none;
+  background: radial-gradient(ellipse 85% 80% at 50% 48%, transparent 45%, rgba(11,13,16,.55) 75%, rgba(11,13,16,.95) 100%); }
+.tanga-deck.tanga-deck--cinema .tanga-deck__title {
+  display: block !important; position: absolute !important; z-index: 30; pointer-events: none;
+  left: var(--cinema-margin) !important; right: auto !important; top: auto !important; bottom: var(--cinema-bottom) !important;
+  width: min(62vw, 880px, calc(100vw - 2 * var(--cinema-margin) - var(--cinema-hero-w, 0px) - 24px)) !important; max-width: min(62vw, 880px, calc(100vw - 2 * var(--cinema-margin) - var(--cinema-hero-w, 0px) - 24px)) !important; padding: 0 !important; transform: none; translate: none;
+}
+.tanga-deck.tanga-deck--cinema .tanga-deck__title::before { content: ''; position: absolute; z-index: -1; inset: -20px -20px -20px calc(-1 * var(--cinema-margin));
+  background: linear-gradient(90deg, rgba(11,13,16,.82), rgba(11,13,16,.55) 60%, transparent); }
+.tanga-deck.tanga-deck--cinema .tanga-deck__title h1 {
+  max-width: none !important; margin: 0 !important; text-shadow: none !important; color: #e6e1d8 !important;
+  font-family: var(--font-display) !important; font-stretch: var(--font-display-stretch);
+  font-size: var(--type-title) !important; font-weight: 600 !important; line-height: 1 !important; letter-spacing: -.01em !important;
+}
+.tanga-deck.tanga-deck--cinema .tanga-deck__title > span { color: rgba(230,225,216,.6) !important; margin-bottom: 10px; }
+
+/* Scrubber: the single chapter navigation. Auto-hides after idle. */
+.tanga-deck--cinema > .tanga-scrubber { display: flex !important; }
+.tanga-scrubber { position: absolute; left: 50%; bottom: 14px; z-index: 40; transform: translateX(-50%); display: flex; gap: 28px; align-items: flex-end; color: #e6e1d8; transition: opacity .35s ease, transform .35s ease; }
+.tanga-scrubber[data-awake='false'] { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
+.tanga-scrubber__act { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tanga-scrubber__act-label { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .55; }
+.tanga-scrubber__ticks { display: flex; gap: 4px; }
+/* 32px hit area; the negative margin keeps the 22px visual rhythm and the line is re-centred inside the larger box. */
+.tanga-scrubber__tick { position: relative; width: 32px; height: 32px; margin: -5px; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.tanga-scrubber__tick::before { content: ''; position: absolute; left: 8px; right: 8px; top: 15px; height: 2px; background: rgba(230,225,216,.3); transition: background .2s, height .2s, top .2s; }
+.tanga-scrubber__tick[data-state='done']::before { background: rgba(230,225,216,.75); }
+.tanga-scrubber__tick[data-state='active']::before { top: 13px; height: 6px; background: #e6e1d8; }
+.tanga-scrubber__tick:hover::before, .tanga-scrubber__tick:focus-visible::before { background: #fff; }
+.tanga-scrubber__tick:focus-visible { outline: 1px solid #e6e1d8; outline-offset: 1px; }
+.tanga-scrubber__tip { position: absolute; bottom: 31px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; font-size: 11px; letter-spacing: .08em; background: rgba(11,13,16,.88); border: 1px solid rgba(230,225,216,.2); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.tanga-scrubber__tick:hover .tanga-scrubber__tip, .tanga-scrubber__tick:focus-visible .tanga-scrubber__tip, .tanga-scrubber__tick[data-state='active'] .tanga-scrubber__tip { opacity: 1; }
+.tanga-scrubber__tick[data-state='active'] .tanga-scrubber__tip { opacity: 0; }
+.tanga-scrubber__tick[data-state='active']:hover .tanga-scrubber__tip { opacity: 1; }
+.tanga-cinema__progress { bottom: 0; }
+/* Old nav bars are replaced by the scrubber. */
+.tanga-deck .tanga-deck__chips { display: none !important; }
+
+.tanga-cinema__hero[data-tanga='true'] .tanga-cinema__number > span { color: var(--tanga-orange); }
+.tanga-cinema__hero[data-tanga='true'] .tanga-cinema__tag { color: var(--tanga-orange); }
+
+/* Map engine (MapLibre/deck.gl) shares the grade: greens -40% sat, cooler
+   shadows via contrast, plus the same grain. The Three stack does this in-shader. */
+.tanga-deck.tanga-deck--cinema .tanga-deck__deck-stage canvas { filter: saturate(.8) contrast(1.05) brightness(1.22); }
+.tanga-deck.tanga-deck--cinema::before { content: ''; position: absolute; inset: 0; z-index: 21; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.tanga-deck.tanga-deck--cinema:has(.tanga-three.is-visible)::before { display: none; } /* Three already grains in-shader */
+
+/* Hex-tile wipe between engines + flake bookends. */
+.tanga-hexwipe { position: absolute; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.tanga-hexwipe i { position: absolute; background: var(--base, #0B0D10); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); transform: scale(0); animation: tanga-hex var(--hex-ms, 900ms) cubic-bezier(.65, 0, .35, 1) both; }
+@keyframes tanga-hex { 0% { transform: scale(0); } 40%, 60% { transform: scale(1); } 100% { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .tanga-hexwipe { display: none !important; } }
+.tanga-flake { position: fixed; inset: 0; z-index: 200; background: #0B0D10; color: #e6e1d8; }
+.tanga-flake canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tanga-flake__caption { position: absolute; left: 6vw; bottom: 11vh; margin: 0; font: 600 clamp(20px, 2vw, 28px)/1.1 var(--font-display); font-stretch: var(--font-display-stretch); }
+.tanga-flake__hint { position: absolute; right: 6vw; bottom: 11vh; margin: 0; font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: .55; }
+
+/* P2 chapter heroes (visual only). */
+.tanga-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.tanga-fx--laser i { position: absolute; left: 0; right: 0; height: 2px; top: 0; background: linear-gradient(90deg, transparent, rgba(230,225,216,.9) 30%, rgba(230,225,216,.9) 70%, transparent); box-shadow: 0 0 24px 6px rgba(230,225,216,.28); animation: tanga-laser 9s cubic-bezier(.45,0,.55,1) infinite; }
+@keyframes tanga-laser { 0% { top: 8%; opacity: 0; } 8% { opacity: 1; } 50% { top: 88%; opacity: 1; } 58% { opacity: 0; } 100% { top: 88%; opacity: 0; } }
+.tanga-fx--cutoff i { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: linear-gradient(180deg, transparent, var(--tanga-orange, #D96A2A) 20%, var(--tanga-orange, #D96A2A) 80%, transparent); box-shadow: 0 0 26px 6px rgba(217,106,42,.3); animation: tanga-cutoff 7s cubic-bezier(.45,0,.55,1) infinite; }
+@keyframes tanga-cutoff { 0% { left: 6%; opacity: 0; } 10% { opacity: 1; } 70% { left: 94%; opacity: 1; } 80%, 100% { left: 94%; opacity: 0; } }
+.tanga-fx--dusk { background: linear-gradient(180deg, rgba(255,170,90,.0), rgba(217,106,42,.0)); mix-blend-mode: soft-light; animation: tanga-dusk 24s ease-in-out infinite alternate; }
+@keyframes tanga-dusk { 0% { background: linear-gradient(180deg, rgba(255,235,200,.10), rgba(255,235,200,0)); } 100% { background: linear-gradient(180deg, rgba(60,40,110,.65), rgba(217,106,42,.55) 80%); } }
+.tanga-fx--flake { left: auto; right: 6vw; top: 14vh; bottom: auto; width: 120px; height: 120px; perspective: 600px; }
+.tanga-fx--flake i { position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); border: 0; background: rgba(230,225,216,.14); transform: rotateX(62deg) translateZ(calc(var(--i) * 7px)); animation: tanga-flake-spin 14s linear infinite; }
+.tanga-fx--flake i:nth-child(odd) { background: rgba(230,225,216,.3); }
+@keyframes tanga-flake-spin { to { transform: rotateX(62deg) rotateZ(360deg) translateZ(calc(var(--i) * 7px)); } }
+.tanga-fx--beacons { display: flex; gap: 6vw; justify-content: center; align-items: center; top: 16vh; bottom: auto; height: auto; }
+.tanga-fx--beacons figure { margin: 0; text-align: center; animation: tanga-cinema-in .9s ease both; animation-delay: calc(var(--beacon) * 280ms + 400ms); }
+.tanga-fx--beacons span { display: grid; place-items: center; width: 84px; height: 96px; margin: 0 auto 10px; font: 600 24px var(--font-display); font-stretch: var(--font-display-stretch); background: rgba(230,225,216,.1); box-shadow: inset 0 0 0 2px rgba(230,225,216,.5); }
+.tanga-fx--beacons figcaption { font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+
+/* 4K kiosk: scale the type and chrome up on large displays; hide the cursor when idle. */
+@media (min-width: 2560px) {
+  :root { --type-title: clamp(112px, 4.8vw, 160px); --type-hero: clamp(240px, 10vw, 340px); }
+  .tanga-cinema__caption, .tanga-cinema__tag { font-size: 24px; }
+  .tanga-cinema__inspect { font-size: 20px; padding: 14px 24px; }
+  .tanga-cinema__progress { height: 4px; }
+  .tanga-scrubber { bottom: 28px; transform: translateX(-50%) scale(1.8); transform-origin: bottom center; }
+  .tanga-scrubber[data-awake='false'] { transform: translate(-50%, 8px) scale(1.8); }
+  .tanga-deck.tanga-deck--cinema .tanga-deck__title { bottom: 11vh; }
+}
+.tanga-deck--kiosk.tanga-deck--cinema:has(.tanga-scrubber[data-awake='false']) { cursor: none; }
+
+/* Work completed: the source evidence photo runs full-bleed behind the title. */
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage {
+  position: absolute !important; inset: 0 !important; z-index: 5 !important; width: auto !important; height: auto !important; min-height: 0 !important;
+  transform: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--base, #0B0D10) !important;
+}
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage img { width: 100%; height: 100%; padding: 0; object-fit: cover; }
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage.is-figure img { padding: 6vh 6vw 14vh; object-fit: contain; background: var(--base, #0B0D10); }
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage__shade { bottom: 0 !important; background: linear-gradient(0deg, rgba(11,13,16,.88), rgba(11,13,16,.2) 45%, rgba(11,13,16,.1)) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-milestone-stage > :is(.tanga-milestone-stage__caption, .tanga-milestone-stage__selector, .tanga-milestone-stage__tag) { display: none !important; }
+
+/* Map engine chapters: lighter vignette + shade so the globe/terrain does not read black. */
+.tanga-deck.tanga-deck--cinema:not(:has(.tanga-three.is-visible))::after { background: radial-gradient(ellipse 90% 85% at 50% 48%, transparent 55%, rgba(11,13,16,.35) 82%, rgba(11,13,16,.7) 100%); }
+.tanga-deck.tanga-deck--cinema:not(:has(.tanga-three.is-visible)) .tanga-deck__shade { opacity: .3; }
+
+/* Metallurgy: the plant scene is the hero; strip its panels and let the canvas fill the stage. */
+.tanga-deck.tanga-deck--cinema .tanga-three > .tanga-process-exhibit { display: block !important; position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; padding: 0 !important; margin: 0 !important; transform: none !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: hidden; }
+.tanga-deck.tanga-deck--cinema .tanga-process-exhibit :is(.tanga-factory-header, .tanga-process-stage-strip, .tanga-factory-footer, .tanga-factory-inspector, .tanga-process-caption) { display: none !important; }
+.tanga-deck.tanga-deck--cinema .tanga-process-exhibit :is(.tanga-factory-body, .tanga-process-scene, .tanga-process-canvas) { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }
+
+/* Static previews cover a scene that is still loading; keep them, minus their caption. */
+.tanga-deck.tanga-deck--cinema :is(.tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback) figcaption { display: none !important; }
+
+/* Controls hint: bottom-centre, between the title block and the scrubber. */
+.tanga-cinema__hint { position: absolute; left: 50%; bottom: calc(var(--cinema-bottom, 11vh) - 24px); margin: 0; transform: translateX(-50%); white-space: nowrap; font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink, #E6E1D8); opacity: 0; transition: opacity .6s ease; }
+.tanga-cinema__hint[data-on='true'] { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .tanga-cinema__hint { transition: none; } }
+
+/* Transparency controls (3D chapters). */
+.tanga-cinema__transparency { position: relative; pointer-events: none; }
+.tanga-cinema__sliders { position: absolute; right: 0; top: calc(100% + 8px); display: grid; gap: 8px; min-width: 250px; padding: 12px 14px; pointer-events: auto; background: rgba(11,13,16,.88); border: 1px solid rgba(230,225,216,.22); }
+.tanga-cinema__sliders label { display: grid; grid-template-columns: 70px 1fr 38px; align-items: center; gap: 10px; font: 400 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.tanga-cinema__sliders em { font-style: normal; text-align: right; opacity: .7; }
+.tanga-cinema__sliders input[type='range'] { width: 100%; accent-color: #E6E1D8; }
+
+/* Subsurface (host rock): soft falloff around the terrain slab instead of a hard cut to black. */
+.tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface { background: radial-gradient(ellipse 80% 70% at 52% 44%, #1b2025 0%, var(--base, #0B0D10) 72%) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface .tanga-three__canvas { background: transparent !important; -webkit-mask-image: radial-gradient(ellipse 66% 62% at 52% 44%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 66% 62% at 52% 44%, #000 52%, transparent 100%); }
+
+/* Hero captions wrap instead of widening the lockup, so the number stays clear of map markers. */
+.tanga-cinema__hero { max-width: 340px; margin-left: auto; }
+.tanga-cinema__caption { max-width: 320px; margin-left: auto; line-height: 1.4; }
+.tanga-cinema__note { margin-top: .35em; opacity: .6; }
+
+/* Title: always left-aligned and left-anchored, however it wraps. */
+.tanga-deck.tanga-deck--cinema .tanga-deck__title, .tanga-deck.tanga-deck--cinema .tanga-deck__title > * { text-align: left !important; justify-items: start; }
+
+.tanga-countup { position: relative; display: inline-block; }
+.tanga-countup i { visibility: hidden; font-style: normal; }
+.tanga-countup b { position: absolute; right: 0; top: 0; font-weight: inherit; }
+.tanga-cinema__hero { width: max-content; max-width: none; }
+.tanga-cinema__number { white-space: nowrap; }
+
+/* Peer-field skyline (chapter 08). */
+.tanga-skyline { position: absolute; inset: 0; z-index: 6; overflow: hidden; background: var(--base, #0B0D10); }
+.tanga-skyline canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tanga-skyline__basis { position: absolute; left: var(--cinema-margin, 6vw); top: 20px; margin: 0; font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: .55; }
+.tanga-skyline__label { position: absolute; left: 0; top: 0; width: 160px; margin-left: 0; text-align: center; font: 400 13px/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink, #E6E1D8); pointer-events: none; will-change: transform; }
+.tanga-skyline__label span { display: block; opacity: .6; white-space: normal; }
+.tanga-skyline__label strong { display: block; margin-top: 2px; font: 600 17px var(--font-mono); letter-spacing: .04em; }
+.tanga-skyline__label[data-tanga='true'] { color: var(--tanga-orange, #D96A2A); }
+.tanga-skyline__label[data-tanga='true'] span { opacity: 1; }
+
+/* Chapter 12: terrain grade on the map (teal shadows, warm highlights, greens -35%) and a glow on the act beacons. */
+.tanga-cinema__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.tanga-deck.tanga-deck--cinema[data-mode='comparison'] .tanga-deck__deck-stage canvas { filter: url(#tanga-terrain-grade) saturate(.65) contrast(1.08) brightness(1.4); }
+.tanga-fx--beacons figure { filter: drop-shadow(0 0 7px rgba(230,225,216,.55)) drop-shadow(0 0 24px rgba(230,225,216,.32)); }
+.tanga-fx--beacons span { background: rgba(230,225,216,.3); }
+
+/* Chapter 12 beacons: larger, brighter; plus a warm spotlight on Tanga (the project sits at the view centre). */
+.tanga-fx--beacons { gap: 8vw; top: 12vh; }
+.tanga-fx--beacons span { width: 128px; height: 148px; margin-bottom: 14px; font-size: 40px; color: #fff; box-shadow: inset 0 0 0 3px rgba(255,255,255,.85); }
+.tanga-fx--beacons figcaption { font-size: 14px; opacity: 1; color: #fff; letter-spacing: .12em; }
+.tanga-fx__spot { position: fixed; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at 50% 52%, rgba(217,106,42,.55) 0, rgba(217,106,42,.28) 7%, rgba(217,106,42,.1) 18%, transparent 36%); animation: tanga-spot 5s ease-in-out infinite alternate; }
+@keyframes tanga-spot { from { opacity: .75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tanga-fx__spot { animation: none; } }
+
+/* Inspect: the pager's play/tools row lives at the bottom centre, so dock the scrubber above it and
+   keep it beneath every control (it used to cover them). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 88px; z-index: 13; }
+
+/* Inspect: the Cinema button sits beside Evidence in one fixed group (the group takes the trigger's old position). */
+.tanga-deck .tanga-evidence-actions { position: fixed; z-index: 80; top: 22px; right: 24px; display: flex; align-items: center; gap: 8px; }
+.tanga-deck .tanga-evidence-actions .tanga-evidence-trigger { position: static; }
+.tanga-deck .tanga-cinema-return { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid rgba(232, 220, 204, .23); border-radius: 999px; background: rgba(9, 14, 20, .84); color: #f6f0e8; font: 600 11px/1 Inter, sans-serif; letter-spacing: .04em; box-shadow: 0 10px 30px rgba(0, 0, 0, .22); backdrop-filter: blur(16px); cursor: pointer; }
+.tanga-deck .tanga-cinema-return kbd { font: 400 10px var(--font-mono); opacity: .6; }
+.tanga-deck .tanga-cinema-return:hover, .tanga-deck .tanga-cinema-return:focus-visible { border-color: rgba(232, 220, 204, .6); background: rgba(24, 27, 30, .96); }
+@media (max-width: 760px) { .tanga-deck .tanga-evidence-actions { top: auto; right: 12px; bottom: 91px; } .tanga-deck .tanga-cinema-return { min-height: 35px; padding: 0 11px; font-size: 10px; } }
+
+/* Inspect: one authoritative frame for the left controller column. The legacy per-chapter rules (several with
+   !important) left the cluster running off-screen and the surface slider floating over its panels. The cluster
+   now scrolls inside 150px from the top and 100px from the bottom, and everything in it flows. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster {
+  position: absolute !important; left: 24px !important; right: auto !important;
+  top: auto !important; bottom: 104px !important;
+  max-height: calc(100vh - 150px - 100px) !important; height: auto !important;
+  overflow-x: hidden !important; overflow-y: auto !important;
+  overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto;
+  display: flex !important; flex-direction: column !important; gap: 8px !important;
+  width: min(252px, calc(100vw - 48px)) !important; box-sizing: border-box;
+}
+.tanga-deck[data-mode='subsurface']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { top: 150px !important; bottom: auto !important; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster > * { flex-shrink: 0; min-width: 0; max-width: 100%; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-surface-control {
+  position: static !important; inset: auto !important; width: auto !important; max-width: 100%; margin: 0 !important; box-sizing: border-box; z-index: auto;
+}
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster :is(.tanga-geology-rail-body) { overflow: visible; flex: 0 0 auto; }
+/* A closed Camera menu must not spill its controls over the cluster (some legacy rules forced them to display). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster details.tanga-camera-menu:not([open]) > :not(summary) { display: none !important; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster details.tanga-camera-menu[open] { display: block; height: auto !important; }
+/* The geology legend lives in the cluster's flow at every width (it was an absolute overlay below ~1100px). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-geology-surface-legend { position: static !important; inset: auto !important; width: 100% !important; max-width: none; margin: 0; box-sizing: border-box; z-index: auto; }
+/* Same rule for every collapsible in the cluster (grade legend, animation tools): closed means closed. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster details:not([open]) > :not(summary) { display: none !important; }
+/* Mine plan: the Conceptual disclosure sat over the cluster's lower half. It now takes the top of the column and the
+   cluster scrolls in the space below it. Its wording is unchanged. */
+.tanga-deck[data-mode='mine_planning']:not(.tanga-deck--cinema) .tanga-deck__planning-note { top: 150px !important; bottom: auto !important; left: 24px !important; }
+.tanga-deck[data-mode='mine_planning']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { max-height: calc(100vh - 150px - 100px - 56px) !important; }
+
+/* Inspect: the Transparency control is a block in the cluster's flow, always visible (it is not inside the Camera menu). */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-transparency { display: block !important; pointer-events: auto; padding: 8px 10px; border: 1px solid rgba(160, 188, 195, .3); border-radius: 7px; background: rgba(22, 36, 44, .92); color: #eaf3f5; box-sizing: border-box; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-transparency__toggle { width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; text-align: left; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders { position: static; min-width: 0; padding: 4px 0 0; gap: 6px; border: 0; background: none; display: grid; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders label { grid-template-columns: 68px minmax(0, 1fr) 36px; gap: 8px; font-size: 10px; }
+
+/* Right Inspect panel: capped at 55vh with internal scroll. */
+.tanga-deck:not(.tanga-deck--cinema) .tanga-story-panel { max-height: min(55vh, calc(100svh - 200px)) !important; overflow-y: auto !important; overscroll-behavior: contain; }
+/* The datum note is collapsed by default; the text is unchanged. */
+.tanga-story-datum-note--collapsible > summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
+.tanga-story-datum-note--collapsible[open] > summary { margin-bottom: 6px; }
+/* Icon-only affordances keep a 32px minimum hit area. The compass is decorative at 62-74px today; this guards narrower layouts. */
+.tanga-deck__compass, .tanga-compass { min-width: 32px; min-height: 32px; }

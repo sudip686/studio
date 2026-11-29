@@ -2,6 +2,8 @@ import './globals.css';
 import './globals-intro.css';
 import './hud.css';
 import './globals-investor.css';
+import './cinema.css';
+import './tokens.css';
 import type {Metadata, Viewport} from 'next';
 import ServiceWorkerRegistrar from './ServiceWorkerRegistrar';
 
@@ -52,7 +54,7 @@ export default function RootLayout({
         <link rel="icon" href="/A_Logo.png" sizes="any" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
       </head>
       <body className="tanga-body">
         {children}
