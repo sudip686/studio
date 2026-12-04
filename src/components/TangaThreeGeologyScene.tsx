@@ -5525,20 +5525,6 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               host.dataset.siteAudit=JSON.stringify(sitePlan.audit);
             }
 
-            processMarker=new THREE.Mesh(new THREE.SphereGeometry(2,8,6),new THREE.MeshBasicMaterial({color:0xffb760}));plant.add(processMarker);
-            // PaulSam separates mine-to-feed haulage from the downhill conveyor.
-            // The road is a separate generated display corridor, not a reported
-            // alignment. The conveyor remains tied to its approximate report map.
-            // Ground-level receiving apron and internal pit ramps remain conceptual.
-          }else{
-            setHaulCount(0);setHaulStatus('ready');
-            host.dataset.haulRouteStatus='no processing candidate; no pit-to-feed display route';
-            host.dataset.haulTrucks='0';
-            host.dataset.haulRoutes=JSON.stringify([{kind:host.dataset.haulRouteStatus,connectsToFeed:false,engineeringStatus:'not available'}]);
-          }
-          const pit = sitePlan.pits[0];
-          lastMotionElapsed=clock.getElapsedTime();
-          if (pit) {
             // "Run a day at the pits": display-only replay on the generated corridors above.
             // The waste corridor is planned after the scene is ready so it never delays first paint.
             if(opsBridgeRef.current&&plannedPits.length){
@@ -5578,6 +5564,20 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                 }catch(error){host.dataset.opsReplay=`unavailable: ${error instanceof Error?error.message:String(error)}`;}
               })();
             }
+            processMarker=new THREE.Mesh(new THREE.SphereGeometry(2,8,6),new THREE.MeshBasicMaterial({color:0xffb760}));plant.add(processMarker);
+            // PaulSam separates mine-to-feed haulage from the downhill conveyor.
+            // The road is a separate generated display corridor, not a reported
+            // alignment. The conveyor remains tied to its approximate report map.
+            // Ground-level receiving apron and internal pit ramps remain conceptual.
+          }else{
+            setHaulCount(0);setHaulStatus('ready');
+            host.dataset.haulRouteStatus='no processing candidate; no pit-to-feed display route';
+            host.dataset.haulTrucks='0';
+            host.dataset.haulRoutes=JSON.stringify([{kind:host.dataset.haulRouteStatus,connectsToFeed:false,engineeringStatus:'not available'}]);
+          }
+          const pit = sitePlan.pits[0];
+          lastMotionElapsed=clock.getElapsedTime();
+          if (pit) {
             const bounds=new THREE.Box3();
             for(const p of sitePlan.pits)for(const [x,z] of p.ring)bounds.expandByPoint(new THREE.Vector3(x,p.surface-p.depth*.25,z));
             if(sitePlan.plant){const [x,z]=sitePlan.plant;const y=processPlant?.position.y??0;for(const sign of [-1,1])bounds.expandByPoint(new THREE.Vector3(x+sign*125,y,z+sign*125));}
