@@ -3,7 +3,10 @@
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame
+  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame,
+  .tanga-flake, .tanga-kiosk-cue, .tanga-command-palette__scrim,
+  .tanga-deck__index-scrim, .tanga-deck__blackout, .tanga-deck__shortcuts,
+  .tanga-deck__notes, .tanga-deck__layers, .tanga-deck__inspector, .tanga-deck__disclaimer-overlay
 ) { display: none !important; }
 
 .tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
@@ -50,10 +53,10 @@
 }
 .tanga-deck.tanga-deck--cinema .tanga-deck__title > span { color: rgba(230,225,216,.6) !important; margin-bottom: 10px; }
 
-/* Scrubber: the single chapter navigation. Auto-hides after idle. */
+/* Chapter navigation stays visible during manual presentation. */
 .tanga-deck--cinema > .tanga-scrubber { display: flex !important; }
 .tanga-scrubber { position: absolute; left: 50%; bottom: 14px; z-index: 40; transform: translateX(-50%); display: flex; gap: 28px; align-items: flex-end; color: #e6e1d8; transition: opacity .35s ease, transform .35s ease; }
-.tanga-scrubber[data-awake='false'] { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
+.tanga-deck--kiosk:not([data-kiosk-exploring]) .tanga-scrubber[data-awake='false']:not(:focus-within) { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
 .tanga-scrubber__act { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .tanga-scrubber__act-label { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .55; }
 .tanga-scrubber__ticks { display: flex; gap: 4px; }
@@ -117,10 +120,10 @@
   .tanga-cinema__inspect { font-size: 20px; padding: 14px 24px; }
   .tanga-cinema__progress { height: 4px; }
   .tanga-scrubber { bottom: 28px; transform: translateX(-50%) scale(1.8); transform-origin: bottom center; }
-  .tanga-scrubber[data-awake='false'] { transform: translate(-50%, 8px) scale(1.8); }
+  .tanga-deck--kiosk:not([data-kiosk-exploring]) .tanga-scrubber[data-awake='false']:not(:focus-within) { transform: translate(-50%, 8px) scale(1.8); }
   .tanga-deck.tanga-deck--cinema .tanga-deck__title { bottom: 11vh; }
 }
-.tanga-deck--kiosk.tanga-deck--cinema:has(.tanga-scrubber[data-awake='false']) { cursor: none; }
+.tanga-deck--kiosk.tanga-deck--cinema:not([data-kiosk-exploring]):has(.tanga-scrubber[data-awake='false']:not(:focus-within)) { cursor: none; }
 
 /* Work completed: the source evidence photo runs full-bleed behind the title. */
 .tanga-deck.tanga-deck--cinema .tanga-milestone-stage {
@@ -200,7 +203,25 @@
 
 /* Inspect: the pager's play/tools row lives at the bottom centre, so dock the scrubber above it and
    keep it beneath every control (it used to cover them). */
-.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 88px; z-index: 13; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber { bottom: 84px; z-index: 13; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-scrubber__act-label { display: none; }
+.tanga-deck:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-scrubber { bottom: 92px; }
+@media (min-width: 1181px) {
+  .tanga-deck:not(.tanga-deck--present) .tanga-deck__topbar.tanga-deck__topbar {
+    right: 260px !important;
+  }
+}
+@media (min-width: 1000px) {
+  .tanga-deck:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-process-exhibit--factory {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .tanga-deck:not(.tanga-deck--present):not(.tanga-deck--three-active) .tanga-deck__geo-overlay {
+    top: 180px !important;
+    left: 24px !important;
+    right: auto !important;
+    bottom: auto !important;
+  }
+}
 
 /* Inspect: the Cinema button sits beside Evidence in one fixed group (the group takes the trigger's old position). */
 .tanga-deck .tanga-evidence-actions { position: fixed; z-index: 80; top: 22px; right: 24px; display: flex; align-items: center; gap: 8px; }

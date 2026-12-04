@@ -3211,6 +3211,34 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     };
 
     let mappedReliefAnchor: THREE.Vector3 | null = null;
+    // Frame both the crest and floor of a selected pit in the space between
+    // the desktop rails. Keep that framing when the presenter opens Inspect.
+    const fitPitDetail = (pit: SitePlan['pits'][number], centre: THREE.Vector3, position: THREE.Vector3, fov: number) => {
+      const viewport = host.getBoundingClientRect();
+      if (viewport.width < 1000) return;
+      const deck = host.closest('.tanga-deck');
+      const left = deck?.querySelector('.tanga-three__nav-cluster')?.getBoundingClientRect();
+      const right = deck?.querySelector('.tanga-story-panel--concept')?.getBoundingClientRect();
+      const margin = Math.max(
+        left?.width ? left.right - viewport.left : 276,
+        right?.width ? viewport.right - right.left : 364,
+      ) + 16;
+      const halfWidth = Math.max(viewport.width * 0.12, viewport.width / 2 - margin);
+      const horizontalSlope = 2 * halfWidth / viewport.height * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      const towardCamera = position.clone().sub(centre).normalize();
+      const screenRight = camera.up.clone().cross(towardCamera).normalize();
+      const relative = new THREE.Vector3();
+      let distance = position.distanceTo(centre);
+      for (const [x, z] of pit.ring) {
+        for (const elevation of [pit.surface, pit.floor]) {
+          stage.localToWorld(relative.set(x, elevation, z)).sub(centre);
+          const width = Math.abs(relative.dot(screenRight));
+          distance = Math.max(distance, relative.dot(towardCamera) + width / horizontalSlope);
+        }
+      }
+      position.copy(centre).addScaledVector(towardCamera, distance);
+    };
+
     const consumeCameraCommand = (command: ThreeCameraCommand) => {
       if (['geologyPlan','geologyTilt','geologyDepth'].includes(command.action) && mode === 'subsurface' && !geologyModelReady) return;
       if(mode==='mine_planning'&&!mineCampusReady&&['tailingsView','wasteView','campusView','plantDetail','siteServices','feedPoint','developmentOverview','sitePlan','siteOblique','northPit','southPit','revealPitBlocks'].includes(command.action))return;
@@ -3266,9 +3294,14 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // earlier perspective-derived divisor left the mapped footprint tiny
         // between the side HUDs. Keep the survey proportions intact with a
         // modest margin around the true mapped bounds.
-        const halfHeight = Math.max(geologyPlanExtent.z / 2, geologyPlanExtent.x / (camera.aspect * 2)) * 1.34;
+        const desktop = host.clientWidth >= 1000;
+        const framingMargin = desktop ? host.clientHeight / Math.max(240, host.clientHeight - 330) * 1.08 : 1.34;
+        const halfHeight = Math.max(geologyPlanExtent.z / 2, geologyPlanExtent.x / (camera.aspect * 2)) * framingMargin;
         const distance = Math.min(controls.maxDistance, Math.max(1800, halfHeight / Math.tan(THREE.MathUtils.degToRad(42 / 2))));
-        camera.position.copy(geologyPlanTarget).add(new THREE.Vector3(0, distance, .01));
+        const target = geologyPlanTarget.clone();
+        if (desktop) target.z -= halfHeight * .14;
+        controls.target.copy(target);
+        camera.position.copy(target).add(new THREE.Vector3(0, distance, .01));
         camera.fov = 42;
         controls.update();
         surfaceCameraView = 'top'; applyTerrainSurfaceView();
@@ -3448,6 +3481,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       }
 
       if (command.action === 'resetView') {
+        if (mode === 'resource') setResourceSectionEnabled(false);
         if (mode === 'drillholes') journeyCommand.current?.(null);
         if (mode === 'topography') setTerrainProfileSweeping(false);
         if(mode==='mine_planning')sitePlanView=false;
@@ -3610,7 +3644,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           ? new THREE.Vector3(span*.88,span*.58,span*.22)
           : new THREE.Vector3(span*.55,span*1.2,span*.30);
         offset.multiplyScalar(Math.max(1,.72/camera.aspect));
-        scheduleCameraTween(centre.clone().add(offset),centre,1.8,43);
+        const position = centre.clone().add(offset);
+        if (focusPit) fitPitDetail(focusPit, centre, position, 43);
+        scheduleCameraTween(position,centre,1.8,43);
         setStatus('RF1 source ore cells shown within both continuous optimized pit surfaces');
         return;
       }
@@ -3648,6 +3684,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const offset=new THREE.Vector3(span*.72,span*.58,outsideZ*span*.72).multiplyScalar(1.22);
         const position=centre.clone().add(offset);
         stage.localToWorld(centre);stage.localToWorld(position);
+        fitPitDetail(pit, centre, position, 42);
         scheduleCameraTween(position,centre,2,42);
         setStatus(`${command.action==='northPit'?'North':'South'} pit · source ore blocks within the RF1 optimized shell`);
         return;
@@ -4528,6 +4565,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           if(!id){setJourneyReadout('Drillhole journey stopped. Source data unchanged.');return;}
           const intervals = intervalsByHole.get(id)?.slice().sort((a,b) => a.depthFrom-b.depthFrom);
           if (!intervals?.length) return;
+          setJourneyHole(id);
           const points = intervals.flatMap(interval => [
             registeredDrillPoint(interval,'from',terrainResources,drillSurfaceOffsets),
             registeredDrillPoint(interval,'to',terrainResources,drillSurfaceOffsets),
@@ -6914,8 +6952,6 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                 key={bin.label}
                 role="button"
                 tabIndex={0}
-                aria-pressed={lockedGrade === bin.key}
-                onKeyDown={event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); setLockedGrade(current => current === bin.key ? null : bin.key);}}}
                 className={classNames(
                   'tanga-three__grade-item',
                   activeGrade === bin.key && 'is-hovered',
@@ -6923,6 +6959,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                   activeGrade && activeGrade !== bin.key && 'is-dim'
                 )}
                 title="Click to lock this grade"
+                aria-pressed={lockedGrade === bin.key}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.click();
+                }}
                 onPointerEnter={() => setHoveredGrade(bin.key)}
                 onPointerLeave={() => setHoveredGrade((current) => (current === bin.key ? null : current))}
                 onClick={() => setLockedGrade((current) => (current === bin.key ? null : bin.key))}

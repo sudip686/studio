@@ -238,7 +238,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
         ground.visible = true;
       }
       if (on && !lowPower) {
-        postStack ??= createPostStack(renderer, scene, camera, 'high', {exposure: 1.1, bloomStrength: .9, bloomThreshold: .15});
+        postStack ??= createPostStack(renderer, scene, camera, 'high', {exposure: 1, bloomStrength: .28, bloomThreshold: .85});
         postStack?.setSize(element!.clientWidth, element!.clientHeight, lastRatio);
       } else {
         configurePresentationRenderer(renderer, 'metallurgy');

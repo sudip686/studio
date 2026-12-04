@@ -39,7 +39,9 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
     scene.background = new THREE.Color(BASE);
     scene.fog = new THREE.Fog(BASE, 32, 90);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const environment = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(environment, 0.04);
+    environment.dispose();
     scene.environment = envTarget.texture;
     scene.environmentIntensity = 0.35;
     scene.add(new THREE.AmbientLight(0x6f8fa6, 0.25));
@@ -51,7 +53,9 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
     const disposables: Array<{dispose: () => void}> = [];
     const row = new THREE.Group();
     const labelAnchors: THREE.Vector3[] = [];
-    let tangaX = 0;
+    const tangaIndex = rows.findIndex(project => project.isTanga);
+    const tangaX = (tangaIndex - (rows.length - 1) / 2) * SPACING;
+    const columns: THREE.Group[] = [];
     rows.forEach((project, index) => {
       const x = (index - (rows.length - 1) / 2) * SPACING;
       const height = Math.max(0.35, project.containedGraphiteMt * HEIGHT_PER_MT);
@@ -61,19 +65,22 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
         ? {color: 0x3a1d0e, emissive: TANGA_ORANGE, emissiveIntensity: 1.5, metalness: 0.3, roughness: 0.4}
         : {color: 0x20252a, metalness: 0.85, roughness: 0.3});
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, height / 2, 0);
+      mesh.position.y = height / 2;
       const edgeGeometry = new THREE.EdgesGeometry(geometry);
       const edgeMaterial = new THREE.LineBasicMaterial({color: isTanga ? 0xffa066 : 0xaab4bb, transparent: true, opacity: isTanga ? 0.95 : 0.35, toneMapped: false});
       const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
       edges.position.copy(mesh.position);
-      row.add(mesh, edges);
+      const column = new THREE.Group();
+      column.position.x = x;
+      column.add(mesh, edges);
+      row.add(column);
+      columns.push(column);
       disposables.push(geometry, material, edgeGeometry, edgeMaterial);
       labelAnchors.push(new THREE.Vector3(x, 0, WIDTH / 2 + 0.5));
       if (isTanga) {
-        tangaX = x;
         const glow = new THREE.PointLight(TANGA_ORANGE, 55, 14, 1.6);
-        glow.position.set(x, height + 1.5, 2.5);
-        row.add(glow);
+        glow.position.set(0, height + 1.5, 2.5);
+        column.add(glow);
       }
     });
     scene.add(row);
@@ -85,7 +92,7 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
     const grid = new THREE.GridHelper(160, 80, 0x1d2a31, 0x11181d);
     grid.position.y = 0.01;
     scene.add(grid);
-    disposables.push(floorGeometry, floorMaterial);
+    disposables.push(floorGeometry, floorMaterial, grid);
 
     const quality = lowPowerPresentation() ? 'low' : 'high';
     const postStack = createPostStack(renderer, scene, camera, quality, {exposure: 1.05, bloomStrength: 0.85, bloomThreshold: 0.5});
@@ -105,12 +112,13 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const start = performance.now();
     let frame = 0;
-    let focus = 0;
+    let focus = focusRef.current ? 1 : 0;
     const projected = new THREE.Vector3();
     const tick = () => {
       const elapsed = (performance.now() - start) / 1000;
       // Slow dolly along the row; once Tanga is inserted, ease in and settle on its monolith.
-      focus += ((focusRef.current ? 1 : 0) - focus) * 0.025;
+      const target = focusRef.current ? 1 : 0;
+      focus = reduced ? target : THREE.MathUtils.lerp(focus, target, 0.025);
       const sweep = reduced ? 0 : Math.sin(elapsed * 0.11) * 3;
       const cameraX = THREE.MathUtils.lerp(sweep, tangaX + 2.2, focus);
       const cameraZ = THREE.MathUtils.lerp(FAR_Z, NEAR_Z, focus);
@@ -119,6 +127,12 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
       camera.lookAt(THREE.MathUtils.lerp(sweep * 0.8, tangaX, focus), THREE.MathUtils.lerp(-2, 2.2, focus), 0);
       const w = host.clientWidth, h = host.clientHeight;
       labelAnchors.forEach((anchor, index) => {
+        const revealedX = (index - (rows.length - 1) / 2) * SPACING;
+        const baselineIndex = index > tangaIndex ? index - 1 : index;
+        const baselineX = (baselineIndex - (rows.length - 2) / 2) * SPACING;
+        columns[index].visible = index !== tangaIndex || focusRef.current;
+        columns[index].position.x = index === tangaIndex ? tangaX : THREE.MathUtils.lerp(baselineX, revealedX, focus);
+        anchor.x = columns[index].position.x;
         const element = labelRefs.current[index];
         if (!element) return;
         projected.copy(anchor).project(camera);
@@ -142,9 +156,9 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
     };
   }, [rows]);
 
-  return <div ref={hostRef} className="tanga-skyline" role={onSelect ? 'group' : 'img'} aria-label="Peer field skyline: ten reported graphite projects and Tanga, each monolith as tall as its reported contained graphite">
+  return <div ref={hostRef} className="tanga-skyline" role={onSelect ? 'group' : 'img'} aria-label={focusTanga ? 'Reported contained graphite for ten benchmark projects and Tanga' : 'Reported contained graphite for ten benchmark projects'}>
     <p className="tanga-skyline__basis">Reported contained graphite, Mt · selected benchmark set · height to scale</p>
-    {rows.map((project, index) => <div key={project.project} ref={element => { labelRefs.current[index] = element; }} className="tanga-skyline__label" data-tanga={project.isTanga ? 'true' : undefined}
+    {rows.map((project, index) => (!project.isTanga || focusTanga) && <div key={project.project} ref={element => { labelRefs.current[index] = element; }} className="tanga-skyline__label" data-tanga={project.isTanga ? 'true' : undefined}
       role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={onSelect ? `${project.project}, ${project.containedGraphiteMt} Mt. Open in Inspect` : undefined}
       onClick={onSelect ? () => onSelect(project) : undefined}
       onKeyDown={onSelect ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); onSelect(project); } } : undefined}>

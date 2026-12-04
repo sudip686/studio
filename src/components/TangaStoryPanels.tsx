@@ -203,10 +203,14 @@ export function TangaChapterStoryPanel({chapter, onOpenSurvey, onTerrainToolsMou
     <p className="tanga-story-panel__qualification">Indicated portion of the supplied AMC MRE. Displayed blocks and filters do not constitute a new resource estimate or an ore reserve.</p>
   </aside>;
 
-  if (chapter === 'mine_planning') return <aside ref={panelRef} className="tanga-story-panel tanga-story-panel--concept" aria-label={blockInspectorActive?'Mine plan information: pit-block controls':'Concept and terrain comparison'}>
+  if (chapter === 'mine_planning') return <aside ref={panelRef} className="tanga-story-panel tanga-story-panel--concept" data-pit-inspector={blockInspectorActive || undefined} aria-label={blockInspectorActive?'Mine plan information: pit-block controls':'Concept and terrain comparison'}>
     <div className="tanga-story-panel__eyebrow">CONCEPT · REGISTERED TO TERRAIN</div>
-    <h2>{blockInspectorActive?'Inside the two pits':developmentView?.title ?? 'From the ridge to the lowlands'}</h2>
-    <p className="tanga-story-panel__intro">{blockInspectorActive?(developmentViewId==='north-pit'?'North pit source cells are coloured by TGC grade. Select South pit to compare.':developmentViewId==='south-pit'?'South pit source cells are coloured by TGC grade. Select North pit to compare.':'Grade-coloured source cells are visible inside both pits. Select a pit below to isolate it.'):developmentViewId==='plant'?'Explore six process areas. Equipment and roof cutaways are illustrative.':developmentView?.explanation ?? 'Trace the report-based feed candidate to the lowland plant, then inspect illustrative site services.'}</p>
+    <h2>{blockInspectorActive
+      ? ({'north-pit': 'Inside the north pit', 'south-pit': 'Inside the south pit'} as Record<string,string>)[developmentViewId ?? ''] ?? 'Inside the two pits'
+      : developmentView?.title ?? 'From the ridge to the lowlands'}</h2>
+    <p className="tanga-story-panel__intro">{blockInspectorActive
+      ? 'Choose a grade band to isolate matching blocks. Select it again to show all grades.'
+      : developmentViewId==='plant'?'Explore six process areas. Equipment and roof cutaways are illustrative.':developmentView?.explanation ?? 'Trace the report-based feed candidate to the lowland plant, then inspect illustrative site services.'}</p>
     {onToggleSceneMotion&&<SceneMotionControl paused={sceneMotionPaused} onToggle={onToggleSceneMotion}/>}
     {!siteContextVisible&&<div className="tanga-site-context-hidden" role="status">
       <div><strong>Site concept layers are hidden</strong><span>The terrain remains visible. Turn site context back on to see the pits, plant and connected facilities.</span></div>
@@ -243,7 +247,6 @@ export function TangaChapterStoryPanel({chapter, onOpenSurvey, onTerrainToolsMou
       </section>}
     </div>}
     {minePanelSection==='blocks'&&<div className="tanga-site-panel-content">
-      <div className="tanga-site-panel-subtitle">RF1 SOURCE SHELL · ORE BLOCKS</div>
       {pitBlocksStatus!=='ready'&&<small className="tanga-pit-grade-state tanga-pit-block-status" data-state={pitBlocksStatus} role="status">{pitBlocksStatus==='loading'?'Source cells are loading. You can still explore the pit cutaway.':'Source block data failed to load. Choose Inspect to retry.'}</small>}
       <button type="button" className="tanga-story-panel__compare tanga-story-panel__pit-block-reveal" aria-label={pitBlocksStatus==='error'?'Retry RF1 ore blocks and frame both pit shells':'Frame RF1 ore blocks in both source pit shells'} aria-pressed={pitBlockFocusIndex===null} disabled={!onRevealPitBlocks} onClick={()=>onRevealPitBlocks?.()}>{pitBlocksStatus==='error'?'Retry RF1 blocks & frame pits':'Frame both RF1 pit shells'} <ArrowRight size={14}/></button>
       <div className="tanga-pit-focus-actions" role="group" aria-label="Focus source blocks inside pit shells">

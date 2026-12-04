@@ -898,7 +898,7 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
   drillholes: [
     {id: 'coverage', label: 'Coverage', detail: 'Full drill pattern along strike', threeAction: 'resetView'},
     {id: 'section', label: 'Section angle', detail: 'Expose depth and drilling geometry', threeAction: 'projectAngle'},
-    {id: 'intercepts', label: 'Best intercepts', detail: 'Push into the strongest reported intervals', threeAction: 'zoomIn'},
+    {id: 'intercepts', label: 'Assay detail', detail: 'Inspect recorded assay intervals at a closer scale', threeAction: 'zoomIn'},
   ],
   subsurface: [
     {id: 'plan', label: 'Mapped surface', detail: 'Read the mapped rock units draped over the 3D terrain in a north-up view', threeAction: 'geologyPlan'},
@@ -2432,8 +2432,6 @@ export default function TangaDeckWorkbench() {
   const [storyHeroState, setStoryHeroState] = useState<StoryHeroState>('playing');
   const [contextReady, setContextReady] = useState(false);
   const [resourceHasBeenShown, setResourceHasBeenShown] = useState(false);
-  const [peerMreRevealed, setPeerMreRevealed] = useState(false);
-  useEffect(() => { if (activeMode === 'ranking') setPeerMreRevealed(false); }, [activeMode]);
   const [threeSceneRequested, setThreeSceneRequested] = useState(false);
   const [threeSceneRevision, setThreeSceneRevision] = useState(0);
   const [threeSceneRecoveryView, setThreeSceneRecoveryView] = useState<ThreeSceneRecoveryView | null>(null);
@@ -2551,7 +2549,7 @@ export default function TangaDeckWorkbench() {
     () => routeElevationProfile(activeRoutePath, routeInfo, routeTarget),
     [activeRoutePath, routeInfo, routeTarget]
   );
-  const tangaRankingInserted = activeMode === 'ranking' ? peerMreRevealed || activeShotIndex > 0 : resourceHasBeenShown;
+  const tangaRankingInserted = activeMode === 'ranking' ? activeShotIndex > 0 : resourceHasBeenShown;
   const graphiteRows = useMemo(() => graphitePeerRows(tangaRankingInserted), [tangaRankingInserted]);
   const selectedTangaPredecessor = selectedPeerProject?.isTanga
     ? graphiteRows.find((project) => project.displayRank === selectedPeerProject.displayRank - 1) ?? null
@@ -4445,8 +4443,9 @@ export default function TangaDeckWorkbench() {
     : activeMode === 'comparison' && !isExploreMode
       ? 'A closing view of the evidence assembled and the decisions that would strengthen the next study stage.'
       : modeSummary(activeMode, routeTarget, resourceFocus, tangaRankingInserted);
+  const selectedWorkMilestone = WORK_MILESTONES.find(item => item.id === selectedMilestoneId) ?? WORK_MILESTONES[0];
   const currentHeadline = activeMode === 'work_completed' && !isExploreMode
-    ? 'Work completed'
+    ? isInspectMode ? 'Work completed' : selectedWorkMilestone.title
     : activeMode === 'comparison' && !isExploreMode
       ? 'Evidence to decisions'
       : modeHeadline(activeMode, resourceFocus, tangaRankingInserted);
@@ -5141,6 +5140,15 @@ export default function TangaDeckWorkbench() {
     }
   }, [issueThreeCameraCommand]);
 
+  const previousCinemaModeRef = useRef(isCinemaMode);
+  useEffect(() => {
+    const changed = previousCinemaModeRef.current !== isCinemaMode;
+    previousCinemaModeRef.current = isCinemaMode;
+    const needsPanelFraming = activeMode === 'subsurface'
+      || (activeMode === 'mine_planning' && activeShots[activeShotIndex]?.id === 'shell');
+    if (changed && needsPanelFraming) applyStoryShot(activeMode, activeShotIndex);
+  }, [activeMode, activeShotIndex, activeShots, applyStoryShot, isCinemaMode]);
+
   // Chapter and authored-shot links remain compatible with the existing #chapter URLs.
   // Unknown chapter, view and peer identifiers safely fall back to the chapter default.
   useEffect(() => {
@@ -5392,6 +5400,11 @@ export default function TangaDeckWorkbench() {
   const [isKioskExploring, setIsKioskExploring] = useState(false);
   const kioskModeRef = useRef(false);
   const kioskIdleTimerRef = useRef<number | null>(null);
+  const kioskLoopTimerRef = useRef<number | null>(null);
+  const cancelKioskLoop = useCallback(() => {
+    if (kioskLoopTimerRef.current !== null) window.clearTimeout(kioskLoopTimerRef.current);
+    kioskLoopTimerRef.current = null;
+  }, []);
   // Manual interruption leaves the presenter in ordinary chapter playback.
   // Gate the route mode on the active executive tour so a stale highlight flag
   // cannot make a later Play action jump to a different chapter.
@@ -5406,7 +5419,9 @@ export default function TangaDeckWorkbench() {
         if (kioskModeRef.current) {
           const firstStop = EXECUTIVE_HIGHLIGHTS[0];
           const firstIndex = STORY_STEPS.findIndex((step) => step.mode === firstStop.mode);
-          window.setTimeout(() => {
+          cancelKioskLoop();
+          kioskLoopTimerRef.current = window.setTimeout(() => {
+            kioskLoopTimerRef.current = null;
             if (!kioskModeRef.current) return;
             setIsAutoplay(false);
             setIsExecutiveTour(true);
@@ -5441,7 +5456,7 @@ export default function TangaDeckWorkbench() {
     }
     const nextIndex = STORY_STEPS.findIndex((step) => step.mode === nextMode);
     goToStoryIndex(nextIndex);
-  }, [activeMode, activeShotIndex, activeShots.length, applyStoryShot, goToStoryIndex, highlightStopIndex, isExecutiveHighlightsActive]);
+  }, [activeMode, activeShotIndex, activeShots.length, applyStoryShot, cancelKioskLoop, goToStoryIndex, highlightStopIndex, isExecutiveHighlightsActive]);
 
   const startExecutiveTour = useCallback(() => {
     const firstIndex = STORY_STEPS.findIndex((step) => step.mode === EXECUTIVE_ROUTE[0]);
@@ -5467,6 +5482,7 @@ export default function TangaDeckWorkbench() {
 
   const exitKioskMode = useCallback(() => {
     kioskModeRef.current = false;
+    cancelKioskLoop();
     if (kioskIdleTimerRef.current !== null) window.clearTimeout(kioskIdleTimerRef.current);
     kioskIdleTimerRef.current = null;
     setIsKioskMode(false);
@@ -5474,7 +5490,7 @@ export default function TangaDeckWorkbench() {
     setIsAutoplay(false);
     setIsExecutiveTour(false);
     setIsHighlightsTour(false);
-  }, []);
+  }, [cancelKioskLoop]);
 
   const enterKioskMode = useCallback(() => {
     kioskModeRef.current = true;
@@ -5485,6 +5501,7 @@ export default function TangaDeckWorkbench() {
 
   const markKioskInteraction = useCallback(() => {
     if (!kioskModeRef.current) return;
+    cancelKioskLoop();
     setIsKioskExploring(true);
     setIsAutoplay(false);
     setIsExecutiveTour(false);
@@ -5496,7 +5513,7 @@ export default function TangaDeckWorkbench() {
       setIsKioskExploring(false);
       startExecutiveHighlights();
     }, 60_000);
-  }, [startExecutiveHighlights]);
+  }, [cancelKioskLoop, startExecutiveHighlights]);
 
   useEffect(() => {
     if (!isKioskMode) return;
@@ -5515,7 +5532,8 @@ export default function TangaDeckWorkbench() {
 
   useEffect(() => () => {
     if (kioskIdleTimerRef.current !== null) window.clearTimeout(kioskIdleTimerRef.current);
-  }, []);
+    cancelKioskLoop();
+  }, [cancelKioskLoop]);
 
   useEffect(() => {
     if (!isExecutiveHighlightsActive) return;
@@ -5876,6 +5894,15 @@ export default function TangaDeckWorkbench() {
         exitKioskMode();
         return;
       }
+      if (key === 'Escape') {
+        if (isBlackout) { event.preventDefault(); setIsBlackout(false); return; }
+        if (isIndexOpen) { event.preventDefault(); setIndexOpen(false); return; }
+        if (isDisclaimerOpen) { event.preventDefault(); setIsDisclaimerOpen(false); return; }
+        if (isShortcutsOpen) { event.preventDefault(); setIsShortcutsOpen(false); return; }
+        if (isNotesOpen) { event.preventDefault(); setIsNotesOpen(false); return; }
+        if (isLayersOpen) { event.preventDefault(); setLayersOpen(false); return; }
+        if (isInspectorOpen) { event.preventDefault(); toggleInspector(); return; }
+      }
       if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'k') {
         event.preventDefault();
         if (!isCommandPaletteOpen) {
@@ -5933,18 +5960,10 @@ export default function TangaDeckWorkbench() {
       }
       if (key === '?' || key === '/') { event.preventDefault(); toggleShortcuts(); return; }
 
-      if (key === 'Escape') {
-        if (isIndexOpen) { event.preventDefault(); setIndexOpen(false); return; }
-        if (isDisclaimerOpen) { setIsDisclaimerOpen(false); return; }
-        if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
-        if (isNotesOpen)     { setIsNotesOpen(false); return; }
-        if (isBlackout)      { setIsBlackout(false); return; }
-        // Fall through to browser to leave fullscreen.
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, inspectShortcut, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
+  }, [handleManualNext, handleManualPrev, goToStoryIndex, toggleFullscreen, toggleBlackout, toggleNotes, toggleAutoplay, toggleShortcuts, cycleAnnotations, toggleInspector, inspectShortcut, toggleLayers, toggleIndex, isIndexOpen, isShortcutsOpen, isNotesOpen, isBlackout, isDisclaimerOpen, isCommandPaletteOpen, isLayersOpen, isInspectorOpen, isKioskMode, exitKioskMode, activeStoryIndex, coverDismissed, beginProjectStory]);
 
   // Presenter remote (second window, same browser): commands in, chapter state out.
   const remoteApiRef = useRef({next: handleManualNext, prev: handleManualPrev, goto: goToStoryIndex, inspect: inspectShortcut});
@@ -6058,6 +6077,7 @@ export default function TangaDeckWorkbench() {
       data-act={MODE_ACT[activeMode]}
       data-mode={activeMode}
       data-kiosk={isKioskMode ? 'true' : undefined}
+      data-kiosk-exploring={isKioskExploring || undefined}
       data-map-state={mapStageState}
       data-map-first-idle-ms={threeVisible ? undefined : mapFirstIdleMs ?? undefined}
       data-three-state={threeLoadReport.scene}
@@ -6081,7 +6101,24 @@ export default function TangaDeckWorkbench() {
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
       {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted} onSelect={row => { setIsAutoplay(false); setIsExecutiveTour(false); setIsInspectMode(true); if (!row.isTanga) selectPeerProject(row); }}/>}
-      {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity} onBookend={activeMode === 'comparison' && isLastStory ? () => setIsBookendOpen(true) : undefined} heroNote={activeMode === 'accessibility' && routeTarget === 'port' ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}` : undefined} chapter={STORY_STEPS[activeStoryIndex]} onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined} next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}/>}
+      {isCinemaMode && <TangaCinemaLayer
+        mode={activeMode}
+        shot={activeShot?.id}
+        step={activeStoryIndex}
+        total={STORY_STEPS.length}
+        onInspect={toggleInspectMode}
+        layers={threeVisible ? layerSettings : undefined}
+        onLayerOpacity={setLayerOpacity}
+        onBookend={activeMode === 'comparison' && isLastStory ? () => setIsBookendOpen(true) : undefined}
+        heroNote={activeMode === 'work_completed'
+          ? `${selectedWorkMilestone.date} · ${selectedWorkMilestone.source}`
+          : activeMode === 'accessibility' && routeTarget === 'port'
+            ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}`
+            : undefined}
+        chapter={STORY_STEPS[activeStoryIndex]}
+        onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined}
+        next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}
+      />}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>
@@ -6198,10 +6235,12 @@ export default function TangaDeckWorkbench() {
       <div className="tanga-deck__shade" />
 
       {isKioskMode && (
-        <aside className="tanga-kiosk-cue" aria-live="polite" role="status">
-          <span>Exhibition mode</span>
-          <strong>{isKioskExploring ? 'Explore freely' : 'Touch or click to explore'}</strong>
-          <small>{isKioskExploring ? 'The story restarts after 60 seconds without interaction.' : 'A guided Tanga project tour is playing.'}</small>
+        <aside className="tanga-kiosk-cue" aria-label="Exhibition mode">
+          <div className="tanga-kiosk-cue__message" role="status">
+            <strong>{isKioskExploring ? 'Explore freely' : 'Touch or click to explore'}</strong>
+            <small>{isKioskExploring ? 'The story restarts after 60 seconds without interaction.' : 'Guided project tour playing'}</small>
+          </div>
+          <button type="button" onClick={exitKioskMode} aria-keyshortcuts="Escape">Exit booth</button>
         </aside>
       )}
 
@@ -7407,7 +7446,15 @@ export default function TangaDeckWorkbench() {
         pitBlocksStatus={activeMode==='mine_planning'&&threeLoadReport.message.toLowerCase().includes('source block model unavailable')?'error':activeMode==='mine_planning'&&threeLoadReport.message.toLowerCase().includes('loading source block cells')?'loading':'ready'}
         pitBlockFocusIndex={pitBlockFocusIndex}
         pitGradeFocus={pitGradeFocus}
-        onPitGradeFocusChange={grade=>{setPitGradeFocus(grade);if(grade&&activeMode==='mine_planning'&&activeShot?.id!=='pit-blocks'){setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(Math.max(0,STORY_SHOTS.mine_planning.findIndex(shot=>shot.id==='pit-blocks')));issueThreeCameraCommand('revealPitBlocks');}}}
+        onPitGradeFocusChange={grade => {
+          setIsAutoplay(false);
+          setIsExecutiveTour(false);
+          setPitGradeFocus(grade);
+          const inspectingPit = ['pit-blocks', 'north-pit', 'south-pit'].includes(activeShot?.id ?? '');
+          if (grade && activeMode === 'mine_planning' && !inspectingPit) {
+            applyStoryShot('mine_planning', STORY_SHOTS.mine_planning.findIndex(shot => shot.id === 'pit-blocks'));
+          }
+        }}
         onInspectPlant={activeMode === 'mine_planning' && threeLoadReport.scene === 'ready' ? () => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(STORY_SHOTS.mine_planning.findIndex(shot=>shot.id==='plant'));issueThreeCameraCommand('plantDetail',undefined,undefined,{stage:'all',roofOpen:false});} : undefined}
         onPlantProcessFocus={activeMode === 'mine_planning' && threeLoadReport.scene === 'ready' ? (stage,roofOpen) => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(Math.max(0,STORY_SHOTS.mine_planning.findIndex(shot=>shot.id==='plant')));issueThreeCameraCommand('plantDetail',undefined,undefined,{stage,roofOpen});} : undefined}
         sceneMotionPaused={sceneMotionPaused}
@@ -7417,7 +7464,7 @@ export default function TangaDeckWorkbench() {
         setIsAutoplay(false);setIsExecutiveTour(false);
         applyStoryShot('work_completed', STORY_SHOTS.work_completed.findIndex(shot => shot.id === id));
       }}/>}
-      {activeMode === 'ranking' && !isExploreMode && !isCoverScene && !storyHeroVisible && <TangaPeerBenchmark selected={selectedPeerProject} onSelect={selectPeerProject} onResetView={() => {setSelectedPeerProject(null);flyTo('ranking');}} revealed={tangaRankingInserted} onReveal={() => {setIsAutoplay(false);setIsExecutiveTour(false);setPeerMreRevealed(true);setActiveShotIndex(1);}} onReset={() => {setIsAutoplay(false);setIsExecutiveTour(false);setPeerMreRevealed(false);setActiveShotIndex(0);}}/>}
+      {activeMode === 'ranking' && !isExploreMode && !isCoverScene && !storyHeroVisible && <TangaPeerBenchmark selected={selectedPeerProject} onSelect={selectPeerProject} onResetView={() => {setSelectedPeerProject(null);flyTo('ranking');}} revealed={tangaRankingInserted} onReveal={() => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(1);}} onReset={() => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(0);}}/>}
       {!isExploreMode && activeMode === 'subsurface' && activeShotIndex < 3 && <TangaGeologyMapStage legendMount={geologyLegendMount} step={activeShotIndex} ready={threeLoadReport.scene === 'ready'} selectedUnit={selectedGeologyUnit} onSelectUnit={setSelectedGeologyUnit} hiddenUnits={hiddenGeologyUnits} onToggleUnit={toggleMappedGeologyUnit} onStage={index=>{setIsAutoplay(false);setIsExecutiveTour(false);applyStoryShot('subsurface',index);}} onAdvance={() => {setIsAutoplay(false);setIsExecutiveTour(false);applyStoryShot('subsurface', activeShotIndex + 1);}}/>}
       {!isExploreMode && !isCoverScene && !storyHeroVisible && <TangaStoryCue mode={activeMode} viewLabel={activeShot?.label ?? MODE_LABELS[activeMode]} viewDetail={activeShot?.detail} viewIndex={activeShotIndex} viewCount={activeShots.length} nextView={activeShots[activeShotIndex + 1]?.label ?? STORY_STEPS[activeStoryIndex + 1]?.label ?? 'Story complete'} complete={isLastStory} closingMilestones={activeMode==='comparison'&&isLastStory?WORK_MILESTONES:undefined}/>}
       {closingArcScreen && <svg className="tanga-closing-route" aria-hidden="true">

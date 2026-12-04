@@ -24,12 +24,12 @@ function fitTitle() {
   heading.style.removeProperty('white-space');
   const available = title.clientWidth;
   const base = parseFloat(getComputedStyle(heading).fontSize);
-  heading.style.whiteSpace = 'nowrap';
+  heading.style.setProperty('white-space', 'nowrap', 'important');
   const needed = heading.scrollWidth;
   if (needed <= available) return;
   const fitted = Math.floor(base * (available / needed));
-  if (fitted >= TITLE_MIN_PX) heading.style.fontSize = `${fitted}px`;
-  else heading.style.removeProperty('white-space');
+  if (fitted >= TITLE_MIN_PX) heading.style.setProperty('font-size', `${fitted}px`, 'important');
+  else heading.style.setProperty('white-space', 'normal', 'important');
 }
 
 /** Counts a numeric hero value up from zero; non-numeric values render as-is. */
@@ -107,7 +107,12 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(fitTitle));
     const onResize = () => fitTitle();
     window.addEventListener('resize', onResize);
-    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('resize', onResize); };
+    document.fonts.addEventListener('loadingdone', onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+      document.fonts.removeEventListener('loadingdone', onResize);
+    };
   }, [mode, shot, hero?.value, hero?.caption, heroNote]);
   useEffect(() => { replayTitleReveal(); }, [mode, shot]);
   const [hintOn, setHintOn] = useState(false);
