@@ -55,7 +55,18 @@ function CountUp({value}: {value: string}) {
   return <span className="tanga-countup"><i aria-hidden="true">{value}</i><b>{shown}</b></span>;
 }
 
-export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote, onBookend}: {
+type ChapterRef = {act: string; label: string};
+
+/** Replays the title's wipe-in whenever the chapter or shot changes (the title node itself persists). */
+function replayTitleReveal() {
+  const title = document.querySelector<HTMLElement>('.tanga-deck--cinema .tanga-deck__title');
+  if (!title || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  title.classList.remove('is-revealing');
+  void title.offsetWidth;
+  title.classList.add('is-revealing');
+}
+
+export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote, onBookend, chapter, next, onAct}: {
   mode: string;
   shot?: string;
   step: number;
@@ -68,6 +79,12 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   heroNote?: string;
   /** Final scene only: plays the closing flake bookend. */
   onBookend?: () => void;
+  /** Current chapter, shown as an orientation chip. */
+  chapter?: ChapterRef;
+  /** Following chapter; renders the guided "Next" cue. */
+  next?: ChapterRef & {onGo: () => void};
+  /** Closing chapter: revisit an act from its beacon. */
+  onAct?: (actIndex: number) => void;
 }) {
   const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
@@ -97,6 +114,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
       document.fonts.removeEventListener('loadingdone', onResize);
     };
   }, [mode, shot, hero?.value, hero?.caption, heroNote]);
+  useEffect(() => { replayTitleReveal(); }, [mode, shot]);
   const [hintOn, setHintOn] = useState(false);
   useEffect(() => {
     if (hintedChapters.has(mode)) return;
@@ -121,7 +139,13 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
         </feComponentTransfer>
       </filter>
     </svg>
-    <TangaChapterFx mode={mode} shot={shot}/>
+    <TangaChapterFx mode={mode} shot={shot} onAct={onAct}/>
+    {/* Keyed by chapter so the letterbox eases in on every chapter opening. */}
+    <div key={`letterbox-${mode}`} className="tanga-cinema__letterbox" aria-hidden="true"><i/><i/></div>
+    {chapter && <p key={`chip-${mode}`} className="tanga-cinema__chapter"><b>{chapter.act}</b><span>/ {String(total).padStart(2, '0')}</span><em>{chapter.label}</em></p>}
+    {next && <button type="button" key={`next-${mode}`} className="tanga-cinema__next" onClick={next.onGo} aria-label={`Next chapter: ${next.label}`}>
+      <small>Next</small><b>{next.act}</b><span>{next.label}</span><i aria-hidden="true">→</i>
+    </button>}
     {hero && <div key={`${mode}/${shot ?? ''}`} ref={heroRef} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>
       {hero.value && <p className="tanga-cinema__number"><span><CountUp value={hero.value}/></span>{hero.unit && <small>{hero.unit}</small>}</p>}
       {hero.caption && <p className="tanga-cinema__caption">{hero.caption}</p>}

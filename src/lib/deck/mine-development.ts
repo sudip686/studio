@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {batchPlantMeshes} from './mine-plant-detail';
+import {bakeBlenderModelInstances, cloneBlenderModel, hasBlenderModel} from './blender-models';
 import {createConceptPad, conceptPadHeight, type ConceptPad} from './mine-scene';
 import {overlaps,rectangle,type Point2,type CandidatePit} from './site-planning';
 
@@ -98,9 +99,18 @@ export function buildDevelopmentInfrastructure(feed: [number,number], discharge:
   box(.8,.6,shedLength,shedX,level+eaveHeight+ridgeRise+.12,fz,steel,'FIP operatives shed · ridge cap');
   for(const side of [-1,1])box(.35,.55,shedLength,shedX+side*(shedWidth/2-.3),level+eaveHeight+.12,fz,steel,'FIP operatives shed · roof gutter');
   box(28,2,9,fx+25,level+1,fz+33,steel,'Feed point truck scale');
-  box(17,14,17,fx+20,level+7,fz-8,steel,'Feed point receiving hopper');
-  for(const dx of [-8,8])for(const dz of [-8,8])box(.6,18,.6,fx+20+dx,level+9,fz-8+dz,copper,'Feed point hopper frame');
-  const hopper=new THREE.Mesh(new THREE.CylinderGeometry(11,4,8,4),copper);hopper.position.set(fx+20,level+20,fz-8);hopper.rotation.y=Math.PI/4;root.add(hopper);
+  const station=cloneBlenderModel('rom_feed_station');
+  if(station){
+    // Sizer side (+Z) faces the plant so the conveyor leaves from the station.
+    station.name='Feed point receiving hopper · Blender model';station.position.set(fx+20,level+1,fz-8);
+    station.rotation.y=Math.atan2(discharge[0]-75-(fx+20),discharge[1]+20-(fz-8));root.add(station);
+  }else{
+    box(17,14,17,fx+20,level+7,fz-8,steel,'Feed point receiving hopper');
+    for(const dx of [-8,8])for(const dz of [-8,8])box(.6,18,.6,fx+20+dx,level+9,fz-8+dz,copper,'Feed point hopper frame');
+    const hopper=new THREE.Mesh(new THREE.CylinderGeometry(11,4,8,4),copper);hopper.position.set(fx+20,level+20,fz-8);hopper.rotation.y=Math.PI/4;root.add(hopper);
+  }
+  const conveyorBays:THREE.Matrix4[]=[];
+  const useConveyorModel=hasBlenderModel('conveyor_module');
   for(let i=0;i<3;i++){
     const pile=new THREE.Mesh(new THREE.ConeGeometry(9,7,16),new THREE.MeshStandardMaterial({color:0x6e6250,roughness:1}));pile.position.set(fx+i*20,level+3.5,fz+12);pile.name='Feed point ore bulking';root.add(pile);
   }
@@ -125,7 +135,11 @@ export function buildDevelopmentInfrastructure(feed: [number,number], discharge:
       }
       box(7,.6,1,p.x,p.y-1,p.z,copper,'Conveyor cross beam');
     }
-    if(i){
+    if(i&&useConveyorModel){
+      const a=points[i-1],bay=new THREE.Object3D();
+      bay.position.copy(a).add(p).multiplyScalar(.5);bay.lookAt(p);bay.scale.set(1,1,a.distanceTo(p));bay.updateMatrix();
+      conveyorBays.push(bay.matrix.clone());
+    }else if(i){
       const a=points[i-1],v=p.clone().sub(a),mid=a.clone().add(p).multiplyScalar(.5);
       const belt=box(4,v.length(),1,mid.x,mid.y,mid.z,roof,'Map-derived conveyor corridor · indicative alignment');
       belt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
@@ -135,6 +149,8 @@ export function buildDevelopmentInfrastructure(feed: [number,number], discharge:
     }
   }
   batchPlantMeshes(root);
+  const conveyor=bakeBlenderModelInstances('conveyor_module',conveyorBays,'Map-derived conveyor corridor · indicative alignment');
+  if(conveyor)root.add(conveyor);
   root.userData.fipShedAudit={
     basis:'PaulSam June 2023 · Table 5.9',
     footprintM:{width:shedWidth,length:shedLength,area:shedWidth*shedLength},

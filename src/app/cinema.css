@@ -102,7 +102,8 @@
 .tanga-fx--cutoff i { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: linear-gradient(180deg, transparent, var(--tanga-orange, #D96A2A) 20%, var(--tanga-orange, #D96A2A) 80%, transparent); box-shadow: 0 0 26px 6px rgba(217,106,42,.3); animation: tanga-cutoff 7s cubic-bezier(.45,0,.55,1) infinite; }
 @keyframes tanga-cutoff { 0% { left: 6%; opacity: 0; } 10% { opacity: 1; } 70% { left: 94%; opacity: 1; } 80%, 100% { left: 94%; opacity: 0; } }
 .tanga-fx--dusk { background: linear-gradient(180deg, rgba(255,170,90,.0), rgba(217,106,42,.0)); mix-blend-mode: soft-light; animation: tanga-dusk 24s ease-in-out infinite alternate; }
-@keyframes tanga-dusk { 0% { background: linear-gradient(180deg, rgba(255,235,200,.10), rgba(255,235,200,0)); } 100% { background: linear-gradient(180deg, rgba(60,40,110,.65), rgba(217,106,42,.55) 80%); } }
+/* Day -> golden hour, weighted to the sky so the terrain keeps its true colour. */
+@keyframes tanga-dusk { 0% { background: linear-gradient(180deg, rgba(255,235,200,.10), rgba(255,235,200,0)); } 100% { background: linear-gradient(180deg, rgba(70,52,120,.32), rgba(224,140,70,.2) 38%, rgba(224,140,70,.06) 62%, transparent 80%); } }
 .tanga-fx--flake { left: auto; right: 6vw; top: 14vh; bottom: auto; width: 120px; height: 120px; perspective: 600px; }
 .tanga-fx--flake i { position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); border: 0; background: rgba(230,225,216,.14); transform: rotateX(62deg) translateZ(calc(var(--i) * 7px)); animation: tanga-flake-spin 14s linear infinite; }
 .tanga-fx--flake i:nth-child(odd) { background: rgba(230,225,216,.3); }
@@ -267,9 +268,178 @@
 .tanga-deck:not(.tanga-deck--cinema) .tanga-transparency .tanga-cinema__sliders label { grid-template-columns: 68px minmax(0, 1fr) 36px; gap: 8px; font-size: 10px; }
 
 /* Right Inspect panel: capped at 55vh with internal scroll. */
-.tanga-deck:not(.tanga-deck--cinema) .tanga-story-panel { max-height: min(55vh, calc(100svh - 200px)) !important; overflow-y: auto !important; overscroll-behavior: contain; }
+.tanga-deck:not(.tanga-deck--cinema) .tanga-story-panel { max-height: calc(100svh - 285px) !important; /* panel top is 190px; stop just above the dock */ overflow-y: auto !important; overscroll-behavior: contain; }
 /* The datum note is collapsed by default; the text is unchanged. */
 .tanga-story-datum-note--collapsible > summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
 .tanga-story-datum-note--collapsible[open] > summary { margin-bottom: 6px; }
 /* Icon-only affordances keep a 32px minimum hit area. The compass is decorative at 62-74px today; this guards narrower layouts. */
 .tanga-deck__compass, .tanga-compass { min-width: 32px; min-height: 32px; }
+/* Long chapter titles must wrap inside the space left beside the hero stat, never under it. */
+.tanga-deck.tanga-deck--cinema .tanga-deck__title h1 { white-space: normal !important; text-wrap: balance !important; overflow-wrap: break-word; }
+/* Map chapters show the locator chip bottom-right; keep the story panel clear of it. */
+.tanga-deck:not(.tanga-deck--cinema):has(.tanga-deck__locator) .tanga-story-panel { max-height: calc(100svh - 370px) !important; }
+
+/* ── Cinema polish: letterbox opening, orientation chip, guided Next cue, title reveal ── */
+.tanga-cinema__letterbox i { position: absolute; left: 0; right: 0; height: 4.6vh; background: #07090b; transform: scaleY(0); animation: tanga-letterbox-in 1.1s cubic-bezier(.2,.7,.1,1) .05s forwards; }
+.tanga-cinema__letterbox i:first-child { top: 0; transform-origin: top; }
+.tanga-cinema__letterbox i:last-child { bottom: 0; transform-origin: bottom; }
+@keyframes tanga-letterbox-in { to { transform: scaleY(1); } }
+
+.tanga-cinema__chapter { position: absolute; left: var(--cinema-margin, 6vw); top: calc(4.6vh + 18px); display: flex; align-items: baseline; gap: 10px; margin: 0;
+  font: 400 11px/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: rgba(230,225,216,.62);
+  opacity: 0; animation: tanga-cinema-fade .8s ease .5s forwards; }
+.tanga-cinema__chapter b { font-size: 13px; font-weight: 600; color: var(--tanga-orange, #e3874a); }
+.tanga-cinema__chapter em { font-style: normal; padding-left: 10px; border-left: 1px solid rgba(230,225,216,.25); color: rgba(230,225,216,.8); }
+
+.tanga-cinema__next { position: absolute; right: 24px; bottom: calc((4.6vh - 30px) / 2); height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px;
+  pointer-events: auto; cursor: pointer; border: 0; background: none; color: rgba(230,225,216,.7);
+  font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase;
+  opacity: 0; animation: tanga-cinema-fade .8s ease 1.6s forwards; transition: color .2s ease; }
+.tanga-cinema__next small { font-size: 10px; color: rgba(230,225,216,.45); }
+.tanga-cinema__next b { color: var(--tanga-orange, #e3874a); font-weight: 600; }
+.tanga-cinema__next i { font-style: normal; transition: transform .25s ease; }
+.tanga-cinema__next:hover, .tanga-cinema__next:focus-visible { color: #fff; }
+.tanga-cinema__next:hover i, .tanga-cinema__next:focus-visible i { transform: translateX(4px); }
+.tanga-cinema__next:focus-visible { outline: 1px solid rgba(230,225,216,.6); outline-offset: 2px; }
+@keyframes tanga-cinema-fade { to { opacity: 1; } }
+
+/* Feathered scrim instead of the flat band behind the title. */
+.tanga-deck.tanga-deck--cinema .tanga-deck__title::before {
+  inset: -38vh -40vw -6vh calc(-1 * var(--cinema-margin));
+  background: radial-gradient(ellipse 70% 75% at 0% 100%, rgba(7,9,11,.82) 0%, rgba(7,9,11,.5) 45%, transparent 78%);
+}
+.tanga-deck.tanga-deck--cinema .tanga-deck__title h1 { text-shadow: 0 2px 24px rgba(0,0,0,.45) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-deck__title.is-revealing h1 { animation: tanga-title-wipe 1.15s cubic-bezier(.2,.7,.1,1) .15s both; }
+.tanga-deck.tanga-deck--cinema .tanga-deck__title.is-revealing > span { animation: tanga-title-rise .9s ease .05s both; }
+@keyframes tanga-title-wipe { from { clip-path: inset(0 0 100% 0); transform: translateY(28px); } to { clip-path: inset(0 0 -10% 0); transform: none; } }
+@keyframes tanga-title-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Hero stat: a hairline separates the number from its basis. */
+.tanga-cinema__hero .tanga-cinema__caption:first-of-type { padding-top: .7em; border-top: 1px solid rgba(230,225,216,.22); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .tanga-cinema__letterbox i { animation: none; transform: none; }
+  .tanga-cinema__chapter, .tanga-cinema__next { animation: none; opacity: 1; }
+}
+.tanga-cinema__tools { top: calc(4.6vh + 10px); }
+.tanga-cinema__chapter { text-shadow: 0 1px 10px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); }
+
+/* ── Cinema hotspots: the scene's projected callouts, reduced to a pulsing anchor and a label chip.
+   Detail opens on hover. They fade in after the title reveal so each opening stays clean. ── */
+.tanga-deck.tanga-deck--cinema .tanga-three > .tanga-three__callout-layer { display: block !important; pointer-events: none; opacity: 0; animation: tanga-cinema-fade .9s ease 1.8s forwards; }
+.tanga-deck.tanga-deck--cinema .tanga-three__leader-svg line { stroke: rgba(230,225,216,.45) !important; stroke-width: 1 !important; stroke-dasharray: 2 3; }
+.tanga-deck.tanga-deck--cinema .tanga-three__leader-svg circle:not([class]) { fill: var(--tanga-orange, #D96A2A) !important; stroke: #fff !important; transform-box: fill-box; transform-origin: center; animation: tanga-hotspot-pulse 2.4s ease-in-out infinite; }
+@keyframes tanga-hotspot-pulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(217,106,42,0)); } 50% { transform: scale(1.5); filter: drop-shadow(0 0 6px rgba(217,106,42,.85)); } }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout {
+  pointer-events: auto; cursor: default; padding: 6px 10px !important;
+  border: 1px solid rgba(230,225,216,.22) !important; border-left: 2px solid var(--tanga-orange, #D96A2A) !important; border-radius: 3px !important;
+  background: rgba(7,9,11,.62) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 8px 22px rgba(0,0,0,.35) !important;
+  transition: background .25s ease, border-color .25s ease;
+}
+.tanga-deck.tanga-deck--cinema .tanga-three__callout > span { color: #e6e1d8 !important; font-family: var(--font-mono); font-size: .62rem !important; letter-spacing: .14em !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout > strong { display: block; max-height: 0; overflow: hidden; opacity: 0; color: rgba(230,225,216,.82) !important; font-weight: 400; transition: max-height .35s ease, opacity .25s ease, margin .35s ease; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout:hover { z-index: 6; background: rgba(7,9,11,.88) !important; border-color: rgba(230,225,216,.4) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout:hover > strong { max-height: 6em; opacity: 1; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .tanga-deck.tanga-deck--cinema .tanga-three > .tanga-three__callout-layer { animation: none; opacity: 1; }
+  .tanga-deck.tanga-deck--cinema .tanga-three__leader-svg circle:not([class]) { animation: none; }
+}
+
+/* Metallurgy Cinema hotspots: one per process area; click flies into that area. */
+.tanga-factory-hotspots { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; animation: tanga-cinema-fade .9s ease 1.8s forwards; }
+.tanga-factory-hotspot { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; color: #e6e1d8; }
+.tanga-factory-hotspot i { position: relative; width: 12px; height: 12px; border-radius: 50%; background: var(--tanga-orange, #D96A2A); box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.tanga-factory-hotspot i::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(217,106,42,.8); animation: tanga-hotspot-ring 2.4s ease-out infinite; }
+@keyframes tanga-hotspot-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+.tanga-factory-hotspot span { display: flex; gap: 6px; align-items: baseline; max-width: 0; overflow: hidden; white-space: nowrap; padding: 5px 0; border-left: 2px solid var(--tanga-orange, #D96A2A); background: rgba(7,9,11,.78); font: 400 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: 0; transition: max-width .35s ease, opacity .25s ease, padding .35s ease; }
+.tanga-factory-hotspot span b { color: var(--tanga-orange, #D96A2A); font-weight: 600; }
+.tanga-factory-hotspot:hover span, .tanga-factory-hotspot:focus-visible span { max-width: 260px; opacity: 1; padding: 5px 10px; }
+.tanga-factory-hotspot:focus-visible { outline: none; }
+.tanga-factory-hotspot:focus-visible i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tanga-orange, #D96A2A); }
+@media (prefers-reduced-motion: reduce) { .tanga-factory-hotspots { animation: none; opacity: 1; } .tanga-factory-hotspot i::after { animation: none; } }
+.tanga-deck .tanga-process-exhibit .tanga-factory-hotspot { min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.tanga-factory-cinema-back { display: none; }
+.tanga-deck.tanga-deck--cinema .tanga-process-exhibit .tanga-factory-cinema-back { display: block; position: absolute; z-index: 6; left: var(--cinema-margin, 6vw); top: calc(4.6vh + 44px); min-height: 0 !important; padding: 6px 12px !important;
+  border: 1px solid rgba(230,225,216,.3) !important; border-radius: 2px !important; background: rgba(7,9,11,.6) !important; color: #e6e1d8 !important; box-shadow: none !important;
+  font: 400 10px var(--font-mono) !important; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.tanga-deck.tanga-deck--cinema .tanga-process-exhibit .tanga-factory-cinema-back:hover { border-color: var(--tanga-orange, #D96A2A) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout { width: auto !important; min-width: 0 !important; max-width: 220px !important; }
+
+/* Map chapters: place labels become Cinema hotspots (the map stays still, so they stay on target). */
+.tanga-deck.tanga-deck--cinema > .tanga-deck__map-labels { display: block !important; pointer-events: none; opacity: 0; animation: tanga-cinema-fade .9s ease 1.8s forwards; }
+.tanga-deck.tanga-deck--cinema .tanga-deck__leader-svg--pin line { stroke: rgba(230,225,216,.45) !important; stroke-dasharray: 2 3; }
+.tanga-deck.tanga-deck--cinema .tanga-deck__leader-svg--pin circle { fill: var(--tanga-orange, #D96A2A) !important; stroke: #fff !important; transform-box: fill-box; transform-origin: center; animation: tanga-hotspot-pulse 2.4s ease-in-out infinite; }
+.tanga-deck.tanga-deck--cinema .tanga-deck__pin-label { padding: 5px 10px !important; border: 1px solid rgba(230,225,216,.22) !important; border-left: 2px solid var(--tanga-orange, #D96A2A) !important; border-radius: 3px !important;
+  background: rgba(7,9,11,.62) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 8px 22px rgba(0,0,0,.35) !important;
+  color: #e6e1d8 !important; font: 400 10px var(--font-mono) !important; letter-spacing: .14em !important; text-transform: uppercase; }
+@media (prefers-reduced-motion: reduce) {
+  .tanga-deck.tanga-deck--cinema > .tanga-deck__map-labels { animation: none; opacity: 1; }
+  .tanga-deck.tanga-deck--cinema .tanga-deck__leader-svg--pin circle { animation: none; }
+}
+
+/* Hotspots are clickable in Cinema: they open Inspect on that feature. */
+.tanga-deck.tanga-deck--cinema .tanga-three__callout[role="button"], .tanga-deck.tanga-deck--cinema .tanga-deck__pin-label { cursor: pointer; pointer-events: auto; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout[role="button"]:hover > strong::after { content: 'Open in Inspect →'; display: block; margin-top: 5px; color: var(--tanga-orange, #D96A2A); font: 400 9px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout[role="button"]:focus-visible, .tanga-deck.tanga-deck--cinema .tanga-deck__pin-label:hover { outline: none; border-color: var(--tanga-orange, #D96A2A) !important; background: rgba(7,9,11,.88) !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout[role="button"]:focus-visible > strong { max-height: 6em; opacity: 1; margin-top: 4px; }
+/* Mine-site tags are fixed 144x40 with hidden detail in Inspect; in Cinema they size to content and open on hover. */
+.tanga-deck.tanga-deck--cinema .tanga-three.is-mine_planning .tanga-three__callout--site-tag { width: auto !important; max-width: 220px !important; height: auto !important; max-height: none !important; padding: 6px 10px !important; }
+.tanga-deck.tanga-deck--cinema .tanga-three.is-mine_planning .tanga-three__callout--site-tag:is(:hover, :focus-visible) strong { display: block !important; }
+
+/* Skyline: one-line names (long ones truncate) so a wrapped name never runs into the staggered row;
+   the basis line clears the letterbox and chapter chip; Tanga's label reads over its glow. */
+.tanga-skyline__label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.tanga-skyline__label[data-tanga='true'] { text-shadow: 0 0 10px rgba(7,9,11,.95), 0 0 3px rgba(7,9,11,.95); }
+.tanga-skyline__basis { top: calc(4.6vh + 44px); }
+
+/* Closing beacons revisit their act. */
+.tanga-deck .tanga-fx--beacons .tanga-fx__beacon { display: block; margin: 0 auto; padding: 0 !important; min-height: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; cursor: pointer; pointer-events: auto; transition: transform .3s ease, filter .3s ease; }
+.tanga-deck .tanga-fx--beacons .tanga-fx__beacon span { margin-bottom: 10px; }
+.tanga-deck .tanga-fx--beacons .tanga-fx__beacon:hover, .tanga-deck .tanga-fx--beacons .tanga-fx__beacon:focus-visible { outline: none; transform: translateY(-4px); filter: drop-shadow(0 0 14px rgba(217,106,42,.75)); }
+.tanga-deck .tanga-fx--beacons .tanga-fx__beacon:hover span, .tanga-deck .tanga-fx--beacons .tanga-fx__beacon:focus-visible span { background: rgba(217,106,42,.28); box-shadow: inset 0 0 0 2px var(--tanga-orange, #D96A2A); }
+.tanga-skyline__label[data-tanga='true'] { padding: 4px 8px; border-radius: 3px; background: rgba(7,9,11,.72); box-shadow: 0 0 0 1px rgba(217,106,42,.5); }
+
+/* Chapter 06: rock-unit hotspots on the draped geology map (Inspect hides 3D callouts while its map sheet is open). */
+.tanga-deck.tanga-deck--cinema:has(.tanga-geology-map-sheet) .tanga-three__callout-layer { visibility: visible; }
+.tanga-deck.tanga-deck--cinema .tanga-three.is-subsurface .tanga-three__callout { border-left-color: var(--callout-tone, #D96A2A) !important; }
+/* Collapsed hotspot cards size to their label alone; the detail joins the layout only when opened. */
+.tanga-deck.tanga-deck--cinema .tanga-three__callout > strong { display: none; }
+.tanga-deck.tanga-deck--cinema .tanga-three__callout:is(:hover, :focus-visible) > strong { display: block; }
+.tanga-skyline__label[role="button"] { cursor: pointer; pointer-events: auto; border-radius: 3px; transition: background .2s ease, box-shadow .2s ease; }
+.tanga-skyline__label[role="button"]:is(:hover, :focus-visible) { outline: none; background: rgba(7,9,11,.82); box-shadow: 0 0 0 1px var(--tanga-orange, #D96A2A); }
+
+/* ── Cinema beautification pass ── */
+/* The title sat at z 10 (a later rule wins over the base z 30), beneath the deck's edge vignette (z 20),
+   which greyed the left half of every title. Lift it above the vignette. */
+.tanga-deck.tanga-deck--cinema > .tanga-deck__title { z-index: 31 !important; }
+
+/* Map hover tooltips are Inspect furniture; Cinema hotspots carry the same facts. */
+.tanga-deck.tanga-deck--cinema .deck-tooltip { display: none !important; }
+
+/* Scrubber lives inside the bottom letterbox bar: ticks only, act labels on hover. */
+.tanga-deck--cinema > .tanga-scrubber { bottom: calc((4.6vh - 6px) / 2); gap: 18px; }
+.tanga-deck--cinema .tanga-scrubber__act { position: relative; }
+.tanga-deck--cinema .tanga-scrubber__act-label { position: absolute; bottom: calc(100% + 8px); left: 0; white-space: nowrap; opacity: 0; transform: translateY(4px); transition: opacity .25s ease, transform .25s ease; pointer-events: none; }
+.tanga-deck--cinema .tanga-scrubber:is(:hover, :focus-within) .tanga-scrubber__act-label { opacity: .7; transform: none; }
+
+/* Top-right tools: quiet mono text buttons that match the chapter chip, not boxed outlines. */
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools { gap: 2px; align-items: center; }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect {
+  padding: 6px 10px; border: 0; border-radius: 2px; background: none;
+  font: 400 11px var(--font-mono); letter-spacing: .16em; color: rgba(230,225,216,.62);
+  text-shadow: 0 1px 10px rgba(0,0,0,.75); transition: color .2s ease, background .2s ease;
+}
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect + .tanga-cinema__inspect,
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-transparency + .tanga-cinema__inspect { box-shadow: -1px 0 0 rgba(230,225,216,.18); }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect:is(:hover, :focus-visible) { color: #fff; background: rgba(7,9,11,.45); outline: none; }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect[aria-pressed='true'] { color: var(--tanga-orange, #D96A2A); }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect kbd { opacity: .45; }
+
+/* Hero captions: balanced lines, no mid-word breaks at hyphens. */
+.tanga-cinema__hero .tanga-cinema__caption { max-width: 380px; text-wrap: balance; overflow-wrap: normal; hyphens: none; }
+/* Keep the quiet tools legible over bright map imagery. */
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools { padding: 2px; border-radius: 3px; background: rgba(7,9,11,.42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect { color: rgba(230,225,216,.82); }
+/* Skyline peer names read as clearly as their values. */
+.tanga-skyline__label span { opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.8); }

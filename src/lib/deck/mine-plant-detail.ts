@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {cloneBlenderModel, hasBlenderModel} from './blender-models';
 
 /** Mechanical detail for the illustrative 400 × 280 local-unit plant campus. */
 export const PLANT_PROCESS_STAGES = [
@@ -39,7 +40,9 @@ export function addPlantDetail(root: THREE.Group, materials: Record<string, THRE
   box(29, 1, 25, -104, 18, -16, 'Feed service platform');
   for (let i = 0; i < 10; i++) box(.4, 4, .4, -118 + i * 3, 20, -29, 'Feed platform handrail', safetyRail);
   box(30, .4, .4, -104, 22, -29, 'Feed platform handrail', safetyRail);
-  mesh(new THREE.ConeGeometry(7, 13, 20), accent, -73, 20, -16, 'Secondary cone crusher');
+  const crusher = cloneBlenderModel('cone_crusher');
+  if (crusher) { crusher.name = 'Secondary cone crusher · Blender model'; crusher.position.set(-73, 0, -16); root.add(crusher); }
+  else mesh(new THREE.ConeGeometry(7, 13, 20), accent, -73, 20, -16, 'Secondary cone crusher');
   const screen = box(16, 3, 10, -58, 20, -16, 'Crushing vibrating screen', dark); screen.rotation.z = -.13;
   for (const z of [-20, -12]) pipe([-66, 11, z], [-51, 17, z], .6, 'Crushing screen supports');
 
@@ -69,7 +72,9 @@ export function addPlantDetail(root: THREE.Group, materials: Record<string, THRE
   }
 
   // Thickener rim, rake arms, bridge supports and reclaim-water lines.
-  for (const [x, z, radius, waterY] of [[103, -31, 17, 10.7], [164, -84, 23, 12.7]]) {
+  // The Blender thickener carries its own rim, rail, drive and rake.
+  const modelledThickener = hasBlenderModel('thickener');
+  for (const [x, z, radius, waterY] of modelledThickener ? [] : [[103, -31, 17, 10.7], [164, -84, 23, 12.7]]) {
     ring(radius, x, waterY + .8, z, 'Thickener rim');
     ring(radius + .5, x, waterY + 4, z, 'Thickener perimeter handrail');
     cylinder(.8, waterY + 4, x, waterY / 2 + 2, z, 'Thickener centre drive', accent);
@@ -88,8 +93,10 @@ export function addPlantDetail(root: THREE.Group, materials: Record<string, THRE
   for (const route of connections) for (let i = 1; i < route.length; i++) pipe(route[i - 1], route[i], .65, 'Connected process water / slurry line');
 
   // Filter-press rails, hydraulic pack and drying/product-handling equipment.
-  for (const z of [38, 50]) box(37, .8, 1, 69, 10, z, 'Dewatering filter-press rail', accent);
-  box(7, 7, 14, 48, 6, 44, 'Dewatering hydraulic power pack', dark);
+  if (!hasBlenderModel('filter_press')) {
+    for (const z of [38, 50]) box(37, .8, 1, 69, 10, z, 'Dewatering filter-press rail', accent);
+    box(7, 7, 14, 48, 6, 44, 'Dewatering hydraulic power pack', dark);
+  }
   const dryer = cylinder(4, 27, 106, 11, 28, 'Dewatering rotary dryer'); dryer.rotation.z = Math.PI / 2;
   dryer.userData.preserveAnimation=true;root.userData.processDryer=dryer;
   const dryerRibs=new THREE.InstancedMesh(new THREE.BoxGeometry(.3,27,.3),dark,8);

@@ -1,0 +1,52 @@
+.ops-panel{position:absolute;box-sizing:border-box;right:24px;top:72px;bottom:184px;width:min(360px,calc(100vw - 48px));overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;background:rgba(11,13,16,.92);border:1px solid rgba(230,225,216,.16);border-radius:12px;color:#e6e1d8;font-family:var(--font-body,Inter,system-ui,sans-serif);font-size:13px;z-index:30;scrollbar-width:thin}
+.ops-panel h2{margin:4px 0 0;color:#f4efe6;font-family:var(--font-display,Archivo,system-ui,sans-serif);font-weight:500;font-size:24px;line-height:1.1}
+.ops-eyebrow,.ops-label,.ops-tool{font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#a89c94}
+.ops-eyebrow{color:#d96a2a}
+.ops-badge{display:inline-block;margin:8px 0 0;padding:4px 8px;border-radius:4px;background:#2a2114;border:1px solid #6b5126;color:#f6cf94;font-size:11px}
+.ops-panel button,.ops-panel select,.ops-panel input{font:inherit;color:inherit}
+.ops-panel button{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(230,225,216,.22);background:rgba(230,225,216,.06);cursor:pointer}
+.ops-panel button:hover{background:rgba(230,225,216,.12)}
+.ops-panel button:focus-visible,.ops-panel input:focus-visible,.ops-panel select:focus-visible{outline:2px solid #f0b76a;outline-offset:2px}
+.ops-panel button[aria-pressed="true"]{background:#f0b76a;color:#1a1408;border-color:#f0b76a;font-weight:600}
+.ops-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ops-stepper,.ops-toggle{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid rgba(230,225,216,.16);border-radius:8px}
+.ops-stepper>div,.ops-toggle>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ops-stepper button{width:44px;padding:0;font-size:18px}
+.ops-stepper output{font-size:22px;font-weight:500}
+.ops-toggle button{flex:1;padding:0 6px;font-size:12px}
+.ops-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ops-kpis>div{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px;background:rgba(230,225,216,.06)}
+.ops-kpis strong{font-size:18px;font-weight:500}
+.ops-cases{display:flex;flex-direction:column;gap:6px}
+.ops-case{display:grid;grid-template-columns:96px 1fr 56px;gap:8px;align-items:center;font-size:12px}
+.ops-case>span:last-child{text-align:right}
+.ops-bar{height:6px;border-radius:3px;background:rgba(230,225,216,.12);overflow:hidden}
+.ops-bar i{display:block;height:100%;background:#f0b76a}
+.ops-legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ops-legend span{display:inline-flex;align-items:center;gap:6px}
+.ops-legend i{display:inline-block;width:18px;height:5px;border-radius:2px}
+.ops-legend .low{background:#4fa3c7}.ops-legend .mid{background:#e5b25a}.ops-legend .high{background:#ff8a4c}
+.ops-chat{display:flex;flex-direction:column;gap:8px;min-height:40px}
+.ops-hint{margin:0;color:#a89c94}
+.ops-msg{padding:8px 10px;border-radius:8px;max-width:92%}
+.ops-msg p{margin:0;line-height:1.45}
+.ops-msg--user{align-self:flex-end;background:rgba(230,225,216,.14)}
+.ops-msg--assistant{align-self:flex-start;background:rgba(230,225,216,.06);border:1px solid rgba(230,225,216,.12)}
+.ops-tool{display:block;margin-bottom:4px;color:#8fc3d6}
+.ops-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ops-chips button{min-height:44px;font-size:12px;border-radius:22px}
+.ops-ask{display:flex;gap:8px}
+.ops-ask input{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(230,225,216,.22);background:rgba(0,0,0,.3)}
+.ops-replay{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(230,225,216,.12);border-bottom:1px solid rgba(230,225,216,.12)}
+.ops-replay>button{width:44px;padding:0;border-radius:22px;background:#f0b76a;color:#1a1408;border-color:#f0b76a}
+.ops-time{flex:1;display:flex;flex-direction:column;gap:4px}
+.ops-time>div{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono,ui-monospace,monospace)}
+.ops-time select{height:32px;background:rgba(0,0,0,.3);border:1px solid rgba(230,225,216,.22);border-radius:6px}
+.ops-time input{width:100%;accent-color:#f0b76a;min-height:24px}
+.ops-assume{align-self:flex-start;min-height:44px;background:transparent!important;border:none!important;color:#a89c94;text-decoration:underline}
+.ops-assumptions{margin:0;padding-left:18px;color:#c9c2b6;line-height:1.5;font-size:12px}
+.ops-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:900px){.ops-panel{left:12px;right:12px;width:auto;top:auto;bottom:88px;max-height:46vh}}
+@media (prefers-reduced-motion:reduce){.ops-panel *{transition:none!important}}
+/* Cinema mode hides unlisted deck children; this slide needs its panel. */
+.tanga-deck.tanga-deck--cinema > .ops-panel{display:flex!important}

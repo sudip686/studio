@@ -3738,3 +3738,15 @@ body.tanga-body:has(.tanga-deck) { min-width:0; }
     text-wrap: balance;
   }
 }
+
+/* Metallurgy Inspect: give the 3D facility the freed height (dock sits ~84px from the bottom). */
+@media (min-width: 1101px) {
+  .tanga-deck.tanga-deck--present .tanga-process-exhibit--factory { bottom: 86px; gap: 8px; padding: 12px 14px; }
+  .tanga-deck .tanga-process-exhibit--factory .tanga-factory-header { min-height: 40px; }
+  .tanga-deck .tanga-process-exhibit--factory .tanga-factory-header h2 { font-size: clamp(20px, 1.6vw, 26px); margin: 2px 0; }
+  .tanga-deck .tanga-process-exhibit--factory .tanga-factory-footer { padding-top: 5px; }
+}
+/* The hover scrubber would sit on the factory footer; the dock and chapter rail still navigate. */
+.tanga-deck:has(.tanga-process-exhibit--factory) .tanga-scrubber { display: none; }
+/* Match the HUD's teal sliders instead of the browser-default blue. */
+.tanga-three__terrain-profile-control input[type="range"] { accent-color: #6fd3c4; }

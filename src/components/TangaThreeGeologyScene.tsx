@@ -41,6 +41,8 @@ import {
 } from '@/lib/assay/intercepts';
 import {DEFAULT_LAYER_SETTINGS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
 import TangaTransparency from './TangaTransparency';
+import {loadBlenderModels} from '@/lib/deck/blender-models';
+import {OpsReplay, drapedLine, type OpsBridge} from '@/lib/deck/mine-ops-replay';
 import {placeLabels, type LabelCandidate, type Rect} from '@/lib/labels/declutter';
 
 // Keep the detailed factory model and downstream end-use scenes out of the
@@ -326,11 +328,15 @@ type TangaThreeGeologySceneProps = {
   onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
   pitGradeFocus?: string | null;
   pitBlocksFocus?: boolean;
+  /** Mine-planning "Run a day at the pits" slide: shared replay state, read each frame. */
+  opsBridge?: OpsBridge;
   terrainCompare?: {enabled: boolean; split: number};
   onTerrainCompareSplit?: (split: number) => void;
   inspectionMode?: boolean;
   /** Cinema presentation: raking oblique framing for the mapped-surface stage. */
   cinematic?: boolean;
+  /** Cinema only: a hotspot (callout) was clicked; the deck opens Inspect on it. */
+  onCinemaHotspot?: (calloutId: string) => void;
   onInspectEvidence?: () => void;
   onRetry?: () => void;
   selectedGeologyUnit?: string | null;
@@ -2355,10 +2361,12 @@ export default function TangaThreeGeologyScene({
   onLayerOpacity,
   pitGradeFocus = null,
   pitBlocksFocus = false,
+  opsBridge,
   terrainCompare = {enabled: false, split: 50},
   onTerrainCompareSplit,
   inspectionMode = false,
   cinematic = false,
+  onCinemaHotspot,
   onRetry,
   selectedGeologyUnit = null,
   hiddenGeologyUnits = [],
@@ -2454,6 +2462,7 @@ export default function TangaThreeGeologyScene({
   useEffect(()=>{if(surfaceOpacity===null)resetSurfaceRef.current?.();},[surfaceOpacity]);
   const surfaceOpacityRef=useRef<number|null>(null);surfaceOpacityRef.current=surfaceOpacity;
   const pitBlocksFocusRef=useRef(pitBlocksFocus);pitBlocksFocusRef.current=pitBlocksFocus;
+  const opsBridgeRef=useRef(opsBridge);opsBridgeRef.current=opsBridge;
   useEffect(()=>{if(surfaceOpacityRef.current===null)resetSurfaceRef.current?.();},[pitBlocksFocus]);
   const [resourceCutoff, setResourceCutoff] = useState(3);
   const [resourceCutoffMax, setResourceCutoffMax] = useState(12);
@@ -2614,6 +2623,8 @@ export default function TangaThreeGeologyScene({
   const layerSettingsRef = useRef<DeckLayerSettings>(layerSettings);
   const terrainCompareRef = useRef(terrainCompare);
   terrainCompareRef.current = terrainCompare;
+  // True while the pointer or focus is on a Cinema hotspot; holds the camera drift still.
+  const hotspotHoldRef = useRef(false);
   const cinematicRef = useRef(cinematic);
   cinematicRef.current = cinematic;
   const stageRef = useRef<THREE.Object3D | null>(null);
@@ -2846,6 +2857,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     let processPlant: THREE.Group | null = null;
     let plantRoofMeshes: THREE.Mesh[] = [];
     let developmentInfrastructure: THREE.Group | null = null;
+    let opsReplay: OpsReplay | null = null;
     let siteCampus:THREE.Group|null=null;
     let campusFacilities:CampusFacility[]=[];
     let mineCampusReady=false;
@@ -4217,6 +4229,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       const [licenceRing, surfaceRoads] = await Promise.all([
         loadLicenceBoundary(),
         mode === 'subsurface' ? Promise.resolve([] as SurfaceRoad[]) : loadSurfaceRoads(),
+        // Fleet and plant equipment swap in when their Blender models load.
+        mode === 'subsurface' ? Promise.resolve() : loadBlenderModels(),
       ]);
       if (cancelled) return;
 
@@ -5519,6 +5533,48 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               host.dataset.siteAudit=JSON.stringify(sitePlan.audit);
             }
 
+            // "Run a day at the pits": display-only replay on the generated corridors above.
+            // The waste corridor is planned after the scene is ready so it never delays first paint.
+            host.dataset.opsGate=JSON.stringify({bridge:Boolean(opsBridgeRef.current),pits:plannedPits.length});
+            try{
+            if(opsBridgeRef.current&&plannedPits.length){
+              const generatedOre=host.dataset.haulRouteStatus?.startsWith('generated')&&haulRoute&&haulRoute.length>1?haulRoute.map(point=>point.clone()):null;
+              const wasteFacility=campusFacilities.find(f=>f.id==='waste');
+              const orePit=plannedPits[Math.max(0,activePitIndex)];
+              const wastePit=plannedPits.find((_,index)=>index!==activePitIndex)??orePit;
+              const feedTarget:Point2=[feed[0],feed[1]];
+              const opsStage=stage,opsHeight=siteHeight;
+              // Walk from the pit centre toward the target until clear of the pit ring.
+              const pitExit=(pit:typeof orePit,target:Point2):Point2=>{
+                const dir=new THREE.Vector2(target[0]-pit.centre[0],target[1]-pit.centre[1]);
+                if(dir.lengthSq()<1)dir.set(1,0);dir.normalize();
+                let at:Point2=[pit.centre[0],pit.centre[1]];
+                for(let step=0;step<600&&inside(at,pit.ring);step++)at=[at[0]+dir.x*10,at[1]+dir.y*10];
+                return [at[0]+dir.x*30,at[1]+dir.y*30];
+              };
+              // Straight terrain-draped corridors: instant and deterministic (the route planner can take minutes).
+              const corridor=async(from:Point2,to:Point2)=>drapedLine(from,to,opsHeight);
+              host.dataset.opsReplay='building';
+              void (async()=>{
+                try{
+                  const oreRoute=generatedOre??await corridor(pitExit(orePit,feedTarget),feedTarget);
+                  let wasteRoute:THREE.Vector3[]|null=null;
+                  if(wasteFacility&&wasteFacility.footprint.length){
+                    const n=wasteFacility.footprint.length;
+                    const target:Point2=[wasteFacility.footprint.reduce((sum,[px])=>sum+px,0)/n,wasteFacility.footprint.reduce((sum,[,pz])=>sum+pz,0)/n];
+                    wasteRoute=await corridor(pitExit(wastePit,target),target);
+                  }
+                  if(cancelled)return;
+                  const replay=new OpsReplay({oreHaul:oreRoute,wasteHaul:wasteRoute??undefined});
+                  opsStage.add(replay.root);
+                  opsReplay=replay;
+                  const shared=opsBridgeRef.current;
+                  if(shared){shared.routeLengthM={...replay.routeLengthM};shared.routesReady=true;}
+                  host.dataset.opsReplay=`ready · ore ${Math.round(replay.routeLengthM.oreHaul??0)} m · waste ${Math.round(replay.routeLengthM.wasteHaul??0)} m · illustrative corridors`;
+                }catch(error){host.dataset.opsReplay=`unavailable: ${error instanceof Error?error.message:String(error)}`;}
+              })();
+            }
+            }catch(error){host.dataset.opsReplay=`setup failed: ${error instanceof Error?error.message:String(error)}`;}
             processMarker=new THREE.Mesh(new THREE.SphereGeometry(2,8,6),new THREE.MeshBasicMaterial({color:0xffb760}));plant.add(processMarker);
             // PaulSam separates mine-to-feed haulage from the downhill conveyor.
             // The road is a separate generated display corridor, not a reported
@@ -5857,6 +5913,63 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     document.addEventListener('visibilitychange',onVisibilityChange);
     const cameraPath = new THREE.CatmullRomCurve3([cameraShot.from, cameraShot.mid, cameraShot.to], false, 'catmullrom', 0.32);
     const targetPath = new THREE.CatmullRomCurve3([DEFAULT_CAMERA_TARGET.clone(), cameraShot.targetMid, cameraShot.target], false, 'catmullrom', 0.32);
+    // Cinema chapter 06 hotspots: the largest mapped rock units, each anchored at a point inside the unit.
+    // Units are georeferenced raster masks on one shared draped grid, so the anchor comes from the mask:
+    // the opaque pixel nearest the opaque-pixel mean, mapped through UV to the nearest grid vertex.
+    const CINEMA_GEOLOGY_UNIT_LIMIT = 4;
+    const CINEMA_MASK_SAMPLE_PX = 160;
+    let cinemaGeologyAnchors: ThreeCallout[] | null = null;
+    const maskAnchor = (mesh: THREE.Mesh) => {
+      const image = (mesh.material as THREE.MeshBasicMaterial).map?.image as CanvasImageSource & {width?: number; height?: number} | undefined;
+      if (!image?.width || !image.height) return null;
+      const w = CINEMA_MASK_SAMPLE_PX, h = Math.max(1, Math.round(CINEMA_MASK_SAMPLE_PX * image.height / image.width));
+      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+      const context = canvas.getContext('2d', {willReadFrequently: true});
+      if (!context) return null;
+      context.drawImage(image, 0, 0, w, h);
+      let data: Uint8ClampedArray;
+      try { data = context.getImageData(0, 0, w, h).data; } catch { return null; }
+      let sumX = 0, sumY = 0, area = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 60) { sumX += x; sumY += y; area++; }
+      if (!area) return null;
+      const meanX = sumX / area, meanY = sumY / area;
+      let bestX = 0, bestY = 0, bestDistance = Infinity;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] <= 60) continue;
+        const distance = (x - meanX) ** 2 + (y - meanY) ** 2;
+        if (distance < bestDistance) { bestDistance = distance; bestX = x; bestY = y; }
+      }
+      const u = (bestX + .5) / w, v = 1 - (bestY + .5) / h;
+      const uvs = mesh.geometry.getAttribute('uv'), positions = mesh.geometry.getAttribute('position');
+      if (!uvs || !positions) return null;
+      let vertex = 0, vertexDistance = Infinity;
+      for (let i = 0; i < uvs.count; i++) {
+        const distance = (uvs.getX(i) - u) ** 2 + (uvs.getY(i) - v) ** 2;
+        if (distance < vertexDistance) { vertexDistance = distance; vertex = i; }
+      }
+      return {area, point: mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(positions, vertex))};
+    };
+    const cinemaGeologyHotspots = (): ThreeCallout[] => {
+      if (cinemaGeologyAnchors) return cinemaGeologyAnchors;
+      if (!geologySurface || !geologySurface.children.length) return [];
+      stage.updateMatrixWorld(true);
+      const units: Array<{unit: string; area: number; point: THREE.Vector3}> = [];
+      for (const object of geologySurface.children) {
+        if (!(object instanceof THREE.Mesh) || !object.userData.geologyRasterLayer) continue;
+        const unit = String(object.userData.geologicUnit ?? '');
+        if (!unit || unit === 'Soil cover') continue;
+        const anchor = maskAnchor(object);
+        if (!anchor) return []; // mask still loading; retry on a later projection
+        units.push({unit, ...anchor});
+      }
+      if (!units.length) return [];
+      cinemaGeologyAnchors = units.sort((x, y) => y.area - x.area).slice(0, CINEMA_GEOLOGY_UNIT_LIMIT).map(({unit, point}) => {
+        const tone = MAPPED_SURFACE_UNITS.find(entry => entry.label === unit)?.color ?? '#d8d8e1';
+        return {id: `unit-${unit}`, label: unit, detail: 'Mapped surface unit · approximate map registration', x: 50, y: 50, tone,
+          anchor: threeOwnerLocalAnchor(stage.worldToLocal(point)), side: 'right' as const, kind: 'story' as const, occlusion: 'scene' as const} as ThreeCallout;
+      });
+      return cinemaGeologyAnchors;
+    };
     const projectCallouts = () => {
       if (!hostRef.current || cancelled) return;
       const width = hostRef.current.clientWidth;
@@ -5866,7 +5979,10 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       stage.updateMatrixWorld(true);
 
       const density = labelDensityRef.current;
-      if (density === 'off' || geologyPlan || geologyOblique || (mode==='mine_planning'&&!layerSettingsRef.current.context.visible)) {
+      // Cinema, chapter 06: the draped geology map gets rock-unit hotspots instead of the (hidden) 3D labels.
+      const cinemaGeologyUnits = cinematicRef.current && mode === 'subsurface' && (geologyPlan || geologyOblique) ? cinemaGeologyHotspots() : [];
+      const projectionSource = cinemaGeologyUnits.length ? cinemaGeologyUnits : calloutsForProjection;
+      if (density === 'off' || (!cinemaGeologyUnits.length && (geologyPlan || geologyOblique)) || (mode==='mine_planning'&&!layerSettingsRef.current.context.visible)) {
         setProjectedFrame({width, height, items: []});
         return;
       }
@@ -5880,7 +5996,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       const interceptBudget = INTERCEPT_LABEL_BUDGET[density] ?? 0;
       let interceptsTaken = 0;
       let keyLabelsTaken = 0;
-      const visible = calloutsForProjection.filter((callout) => {
+      const visible = projectionSource.filter((callout) => {
         if (mode === 'resource' && callout.id === 'grade') {
           const blocks = layerSettingsRef.current.blocks;
           if (resourceTargetGrade === undefined || resourceCutoffRef.current > resourceTargetGrade || !blocks.visible || blocks.opacity <= .01) return false;
@@ -5958,7 +6074,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // Ordinary scene labels stay tied to visible geometry. Detail views
         // that deliberately name equipment through a roof mark those labels
         // `xray`; focus state alone does not disable occlusion for every label.
-        if(callout.occlusion==='scene'&&activeOccluders.length){
+        // Cinema hotspots mark a feature even from a low raking camera that puts it just behind a rim.
+        const cinemaHotspot=cinematicRef.current;
+        if(!cinemaHotspot&&callout.occlusion==='scene'&&activeOccluders.length){
           // Cast only to a point just short of the feature. The small tolerance
           // keeps a label attached to its own surface while hiding it behind a
           // nearer ridge, pit wall, or building during orbit and zoom.
@@ -5972,7 +6090,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             if(calloutRaycaster.intersectObjects(activeOccluders,false).length)return;
           }
         }
-        if(callout.occlusion==='scene'&&terrainResources&&layerSettingsRef.current.terrain.visible&&terrainSurfaceMaterials.some(material=>material.visible&&material.opacity>.65)){
+        if(!cinemaHotspot&&callout.occlusion==='scene'&&terrainResources&&layerSettingsRef.current.terrain.visible&&terrainSurfaceMaterials.some(material=>material.visible&&material.opacity>.65)){
           // Terrain is checked against the same registered elevation samples
           // used to build the visible surface. This avoids triangle-scanning a
           // 512² mesh on every camera update while keeping ridge occlusion live.
@@ -6143,6 +6261,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     projectCallouts();
     updateNavInstruments();
 
+    // Cinema camera drift: a slow, render-only orbit and push-in once a shot has landed.
+    // Applied after controls.update() and undone after rendering, so OrbitControls state never drifts.
+    const CINEMA_DRIFT_YAW = THREE.MathUtils.degToRad(4);
+    const CINEMA_DRIFT_PUSH = .035;
+    const CINEMA_DRIFT_IDLE_MS = 6000;
+    const driftUp = new THREE.Vector3(0, 1, 0), driftOffset = new THREE.Vector3(), driftRestore = new THREE.Vector3();
+    let driftWeight = 0, driftTime = 0, lastDriftElapsed = 0;
     const animate = () => {
       if (cancelled) return;
       if(document.hidden){lastMotionElapsed=clock.getElapsedTime();lastFrameAt=performance.now();host.dataset.haulMotion='paused';frame=requestAnimationFrame(animate);return;}
@@ -6304,7 +6429,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         });
       }
       for(const item of haulTrucks){
-        item.mesh.visible=(mineSequenceDriven?mineSequenceProgress>=.62:beat>=2)&&layerSettingsRef.current.context.visible;
+        item.mesh.visible=(mineSequenceDriven?mineSequenceProgress>=.62:beat>=2)&&layerSettingsRef.current.context.visible&&!opsBridgeRef.current?.active;
         item.trail.visible=item.mesh.visible;
         const sequenceSpeed=mineSequenceDriven?THREE.MathUtils.lerp(1.45,.72,mineSequenceProgress):1;
         const phase=(motionTime/(item.legDuration/sequenceSpeed)+item.offset)%2,returning=phase>1;
@@ -6320,6 +6445,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         item.trail.instanceMatrix.needsUpdate=true;
       }
       host.dataset.truckVisible=String(Boolean(haulTrucks[0]?.mesh.visible));
+      if(opsReplay&&opsBridgeRef.current)opsReplay.update(opsBridgeRef.current,0);
       // Show grade cells only during the pit-concept beat. Site overview and
       // processing shots use the same camera/story state for their own work;
       // carrying the blocks into those views makes the opening site read as a
@@ -6382,6 +6508,23 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       controls.dampingFactor=1-Math.exp(-Math.min(.2,Math.max(0,elapsed-lastControlsElapsed))*5);
       lastControlsElapsed=elapsed;
       controls.update();
+      const driftDt=Math.min(.1,Math.max(0,elapsed-lastDriftElapsed));lastDriftElapsed=elapsed;
+      const driftWanted=cinematicRef.current&&!cameraTween&&!interacting&&!reducedMotion.matches
+        &&(userTookControl?performance.now()-lastInteractionAt>CINEMA_DRIFT_IDLE_MS:flyProgress>=1)
+        &&!presentationOptions.current.motionPaused&&!(mode==='mine_planning'&&terrainCompareRef.current.enabled);
+      // Ease in slowly when a shot settles; ease out fast when the presenter takes over.
+      driftWeight+=((driftWanted?1:0)-driftWeight)*Math.min(1,driftDt*(driftWanted?.5:4));
+      // Hovering a hotspot freezes the drift where it is, so the hotspot stays under the pointer.
+      if(driftWanted&&!hotspotHoldRef.current)driftTime+=driftDt;
+      const drifting=driftWeight>.001;
+      if(drifting){
+        driftRestore.copy(camera.position);
+        driftOffset.copy(camera.position).sub(controls.target).applyAxisAngle(driftUp,Math.sin(driftTime*.07)*CINEMA_DRIFT_YAW*driftWeight);
+        driftOffset.multiplyScalar(1-CINEMA_DRIFT_PUSH*driftWeight*(.5-.5*Math.cos(driftTime*.05)));
+        camera.position.copy(controls.target).add(driftOffset);
+        camera.lookAt(controls.target);
+      }
+      host.dataset.cinemaDrift=driftWeight.toFixed(2);
       // The scene covers a regional terrain extent but also has centimetre
       // grade transitions and sub-metre pads. Keep the perspective depth
       // range tight around the current camera distance so those surfaces do
@@ -6617,12 +6760,15 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         renderer.setScissorTest(false);
         for (const mesh of [...terrainMeshes,...terrainOccluders]) showConceptTerrain(mesh.geometry, conceptSurfaceVisible);
       } else if (!wasContextLost) { if (postStack) postStack.render(clock.getElapsedTime()); else renderer.render(scene,camera); }
+      if(drifting){camera.position.copy(driftRestore);camera.lookAt(controls.target);}
       frame = requestAnimationFrame(animate);
     };
     animate();
 
     return () => {
       cancelled = true;
+      opsReplay?.dispose();
+      if(opsBridgeRef.current){opsBridgeRef.current.routesReady=false;opsBridgeRef.current.routeLengthM={};}
       pitBlockRetryRef.current=null;
       cancelTerrainUpgrade?.();
       cancelTerrainUpgrade = null;
@@ -6948,7 +7094,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               ))}
             </svg>
           )}
-          {(hasProjectedCallouts ? projectedCallouts : callouts).filter(callout=>mode!=='resource'||!['grade','blocks'].includes(callout.id)).map((callout) => (
+          {(hasProjectedCallouts ? projectedCallouts : callouts).filter(callout=>mode!=='resource'||cinematic||!['grade','blocks'].includes(callout.id)).map((callout) => (
             <div
               key={callout.id}
               data-callout-id={callout.id}
@@ -6962,8 +7108,15 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                 callout.plantTag && 'tanga-three__callout--plant-tag',
                 mode === 'mine_planning' && callout.compact && MINE_SITE_CALLOUT_INDEX[callout.id] && 'tanga-three__callout--site-tag'
               )}
-              role="note"
-              aria-label={`${callout.label}. ${callout.detail}`}
+              role={onCinemaHotspot ? 'button' : 'note'}
+              tabIndex={onCinemaHotspot ? 0 : undefined}
+              onPointerEnter={onCinemaHotspot ? () => { hotspotHoldRef.current = true; } : undefined}
+              onPointerLeave={onCinemaHotspot ? () => { hotspotHoldRef.current = false; } : undefined}
+              onFocus={onCinemaHotspot ? () => { hotspotHoldRef.current = true; } : undefined}
+              onBlur={onCinemaHotspot ? () => { hotspotHoldRef.current = false; } : undefined}
+              onClick={onCinemaHotspot ? () => onCinemaHotspot(callout.id) : undefined}
+              onKeyDown={onCinemaHotspot ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); onCinemaHotspot(callout.id); } } : undefined}
+              aria-label={onCinemaHotspot ? `${callout.label}. ${callout.detail}. Open in Inspect` : `${callout.label}. ${callout.detail}`}
               style={{
                 '--callout-x': hasProjectedCallouts ? `${(callout as ProjectedThreeCallout).boxPixelX}px` : `${callout.x}%`,
                 '--callout-y': hasProjectedCallouts ? `${(callout as ProjectedThreeCallout).boxPixelY}px` : `${callout.y}%`,

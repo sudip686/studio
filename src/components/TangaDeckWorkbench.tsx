@@ -45,6 +45,8 @@ import {type TangaChapterId, WORK_MILESTONES} from '@/data/tanga-evidence';
 import {DECK_LAYERS, DEFAULT_LAYER_SETTINGS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
 import {MAPPED_SURFACE_UNITS} from '@/lib/deck/geology-palette';
 import {presentationBuild} from '@/lib/presentation-build';
+import {createOpsBridge, type OpsBridge} from '@/lib/deck/mine-ops-replay';
+import {TangaMineOpsPanel} from './TangaMineOpsPanel';
 import {
   DECK_PRELOAD_ASSETS,
   DECK_PRELOAD_ASSET_LABELS,
@@ -426,7 +428,7 @@ const MODE_LABELS: Record<WorkbenchMode, string> = {
   resource: 'Resource model',
   mine_planning: 'Mine plan',
   metallurgy: 'Metallurgy',
-  comparison: 'Peer comparison',
+  comparison: 'Next decisions',
 };
 
 const SLIDE_FACTS: Record<WorkbenchMode, SlideFact[]> = {
@@ -829,6 +831,11 @@ const STORY_STEPS: StoryStep[] = [
   {mode: 'comparison', act: '12', label: 'Evidence to decisions', command: 'show next decisions', tone: '#b9954b'},
 ];
 
+// Cinema hotspot id -> authored Inspect shot it should open on.
+const CINEMA_HOTSPOT_SHOTS: Partial<Record<WorkbenchMode, Record<string, string>>> = {
+  mine_planning: {'pit-0': 'north-pit', 'pit-1': 'south-pit', 'development-feed': 'feed', 'development-plant': 'plant'},
+};
+
 type StoryWaypoint = {id: string; label: string; entryMode: WorkbenchMode; modes: ReadonlyArray<WorkbenchMode>};
 const STORY_WAYPOINTS: ReadonlyArray<StoryWaypoint> = [
   {id: 'place', label: 'Place & scale', entryMode: 'project', modes: ['project', 'tanzania', 'work_completed', 'topography']},
@@ -918,6 +925,7 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
     {id: 'services', label: 'Site services', detail: 'Workshop, laboratory, offices and site-water provision', threeAction: 'siteServices'},
     {id:'tailings',label:'Tailings and water',detail:'Distinguish the illustrative tailings cell and separate ponds',threeAction:'tailingsView'},
     {id:'campus',label:'Lowland site from above',detail:'Read the relationships across the conceptual campus',threeAction:'campusView'},
+    {id:'ops-sim',label:'Run a day at the pits',detail:'Replay 24 h of truck and shovel cycles on the conceptual pits. Fleet and cycle times are assumed.',threeAction:'feedPoint'},
   ],
   comparison: [
     {id: 'site', label: 'From mine site to coast', detail: 'Reorient above the Tanga project before following the connection to the port.', view: VIEW_STATES.comparison},
@@ -2367,6 +2375,34 @@ export default function TangaDeckWorkbench() {
   const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [mapLoadState, setMapLoadState] = useState<SceneLoadState>('loading');
+  // Probe once on mount: DeckGL's luma device creation rejects asynchronously
+  // when the browser has no GPU, which no React handler can catch.
+  const [webglAvailable, setWebglAvailable] = useState(true);
+  useEffect(() => {
+    const disableWebgl = () => {
+      setWebglAvailable(false);
+      setMapLoadState('error');
+      console.info('[Tanga telemetry] WebGL unavailable in this browser; showing static chapter references');
+    };
+    // A bare probe can succeed while luma's richer context request still
+    // fails, so also absorb that specific async rejection.
+    const onRejection = (event: PromiseRejectionEvent) => {
+      if (!/failed to create webgl context/i.test(String((event.reason as Error)?.message ?? event.reason))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      disableWebgl();
+    };
+    window.addEventListener('unhandledrejection', onRejection, true);
+    let ok = false;
+    try {
+      const probe = document.createElement('canvas');
+      const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
+      ok = Boolean(gl);
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch { ok = false; }
+    if (!ok) disableWebgl();
+    return () => window.removeEventListener('unhandledrejection', onRejection, true);
+  }, []);
   const [mapFirstIdleMs,setMapFirstIdleMs]=useState<number|null>(null);
   // Bumped when the MapLibre instance becomes available, so memos that project
   // through it recompute once it exists.
@@ -4964,6 +5000,9 @@ export default function TangaDeckWorkbench() {
   const activeShots = STORY_SHOTS[activeMode] ?? [];
   const activeChapterTourName = activeMode === 'mine_planning' ? 'Mine-site flyover' : null;
   const activeShot = activeShots[Math.min(activeShotIndex, Math.max(0, activeShots.length - 1))];
+  const opsBridgeRef = useRef<OpsBridge>(null as unknown as OpsBridge);
+  if (!opsBridgeRef.current) opsBridgeRef.current = createOpsBridge();
+  const opsSimSlide = activeMode === 'mine_planning' && activeShot?.id === 'ops-sim';
   const isFirstStory = activeStoryIndex <= 0 && activeShotIndex <= 0;
   const isLastStory = activeStoryIndex >= STORY_STEPS.length - 1 && activeShotIndex >= activeShots.length - 1;
 
@@ -5344,6 +5383,18 @@ export default function TangaDeckWorkbench() {
   }, [geologySectionShown, issueThreeCameraCommand]);
 
   const [isExecutiveTour, setIsExecutiveTour] = useState(false);
+  // Cinema hotspot click: open Inspect on this chapter, flying to the matching authored shot when one exists.
+  const openCinemaHotspot = useCallback((id?: string) => {
+    setIsAutoplay(false);
+    setIsExecutiveTour(false);
+    setIsInspectMode(true);
+    // Chapter 06 rock-unit hotspots land in Inspect with that unit isolated on the map.
+    const unit = activeMode === 'subsurface' && id?.startsWith('unit-') ? MAPPED_SURFACE_UNITS.find(entry => entry.label === id.slice(5)) : undefined;
+    if (unit) setSelectedGeologyUnit({title: unit.label, rows: ['Digitized project-map polygon.', 'Approximate printed-grid registration; not a surveyed contact.'], tone: unit.color});
+    const shotId = id ? CINEMA_HOTSPOT_SHOTS[activeMode]?.[id] : undefined;
+    const index = shotId ? STORY_SHOTS[activeMode].findIndex(shot => shot.id === shotId) : -1;
+    if (index >= 0) applyStoryShot(activeMode, index);
+  }, [activeMode, applyStoryShot]);
   const [isHighlightsTour, setIsHighlightsTour] = useState(false);
   const [isKioskMode, setIsKioskMode] = useState(false);
   const [isKioskExploring, setIsKioskExploring] = useState(false);
@@ -6049,7 +6100,7 @@ export default function TangaDeckWorkbench() {
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
-      {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted}/>}
+      {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted} onSelect={row => { setIsAutoplay(false); setIsExecutiveTour(false); setIsInspectMode(true); if (!row.isTanga) selectPeerProject(row); }}/>}
       {isCinemaMode && <TangaCinemaLayer
         mode={activeMode}
         shot={activeShot?.id}
@@ -6064,12 +6115,15 @@ export default function TangaDeckWorkbench() {
           : activeMode === 'accessibility' && routeTarget === 'port'
             ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}`
             : undefined}
+        chapter={STORY_STEPS[activeStoryIndex]}
+        onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined}
+        next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}
       />}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
       <EvidenceReplay mode={activeMode} ready={threeLoadReport.scene==='ready'} navigate={mode=>{setIsAutoplay(false);void activateMode(mode);}}/>
       <div ref={deckStageRef} className="tanga-deck__deck-stage" aria-hidden={threeVisible}>
-        <DeckGL
+        {webglAvailable && <DeckGL
           // DeckGL can mount while the intro/layout gate is still settling and
           // retain its 300×150 fallback viewport even after the host fills the
           // screen. Feed its measured stage dimensions so the child Map view,
@@ -6081,6 +6135,7 @@ export default function TangaDeckWorkbench() {
           layers={threeVisible ? [] : layers}
           effects={threeVisible ? [] : [TANGA_LIGHTING]}
           useDevicePixels={1}
+          onError={(error: Error) => handleMapError({error: error?.message ? error : new Error('webgl unavailable')})}
           onViewStateChange={({viewState: nextViewState, interactionState}: any) => {
             const userGesture = Boolean(
               interactionState
@@ -6115,7 +6170,7 @@ export default function TangaDeckWorkbench() {
             onStyleData={disableNativeTerrain}
             renderWorldCopies={false}
           />
-        </DeckGL>
+        </DeckGL>}
       </div>
 
       {threeSceneRequested && (
@@ -6143,10 +6198,12 @@ export default function TangaDeckWorkbench() {
           onLayerOpacity={setLayerOpacity}
           pitGradeFocus={pitGradeFocus}
           pitBlocksFocus={activeMode==='mine_planning'&&['pit-blocks','north-pit','south-pit'].includes(activeShot?.id??'')}
+          opsBridge={opsBridgeRef.current}
           terrainCompare={{enabled: surfaceConceptView, split: surfaceCompareSplit}}
           onTerrainCompareSplit={setSurfaceCompareSplit}
           inspectionMode={isExploreMode}
           cinematic={isCinemaMode}
+          onCinemaHotspot={isCinemaMode ? openCinemaHotspot : undefined}
           onInspectEvidence={()=>{setIsAutoplay(false);setIsExecutiveTour(false);}}
           onSiteFacilities={setAvailableMineFacilities}
           onAssayFacts={setAssayFacts}
@@ -6380,6 +6437,7 @@ export default function TangaDeckWorkbench() {
             <div
               key={label.id}
               className="tanga-deck__pin-label"
+              onClick={isCinemaMode ? () => openCinemaHotspot() : undefined}
               style={{'--pin-x': `${label.boxPixelX}px`, '--pin-y': `${label.boxPixelY}px`, '--pin-tone': label.tone, '--reveal-i': index} as any}
             >
               {label.text}
@@ -7334,7 +7392,8 @@ export default function TangaDeckWorkbench() {
           setIsExecutiveTour(false);
           if (returningToStory) applyStoryShot(activeMode,activeShotIndex);
         }}/>
-      {!isExploreMode && !(activeMode === 'subsurface' && activeShotIndex < 3) && <TangaChapterStoryPanel
+      {opsSimSlide && !isExploreMode && <TangaMineOpsPanel bridge={opsBridgeRef.current} />}
+      {!isExploreMode && !opsSimSlide && !(activeMode === 'subsurface' && activeShotIndex < 3) && <TangaChapterStoryPanel
         chapter={activeMode as TangaChapterId}
         routeTarget={routeTarget}
         routeDistanceInfo={activeMode === 'accessibility' ? {
