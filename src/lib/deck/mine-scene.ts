@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {CONCEPT, inside, insetCrest, type CandidatePit, type Point2, type SourcePitSurface} from './site-planning';
 import {addPlantDetail, batchPlantMeshes, PLANT_PROCESS_STAGES} from './mine-plant-detail';
 import {SITE_EARTHWORK_OPACITY} from './stable-materials';
+import {PIT_BENCH_REALISM,PIT_SUBDIVISIONS_LEGACY,PIT_SUBDIVISIONS_REALISM,buildSmoothedDistanceField,shadeBench} from './pit-bench-realism';
 
 /** Illustrative industrial campus: 400 × 280 local units, scaled to CONCEPT. */
 export function buildConcentrator(options: {deferPlantDetail?: boolean; processCutaway?: boolean} = {}) {
@@ -730,7 +731,7 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
   // a shadowed toe, and darkening with depth. Colour only: the registered RF1 elevations are untouched.
   const tread=new THREE.Color(0xc4aa84),batter=new THREE.Color(0x6c5440),crestTone=new THREE.Color(0xe3d2b0),toeTone=new THREE.Color(0x45362a),shade=new THREE.Color();
   const PIT_AO_DEPTH_M=70;
-  const subdivisions=4;
+  const subdivisions=PIT_BENCH_REALISM?PIT_SUBDIVISIONS_REALISM:PIT_SUBDIVISIONS_LEGACY;
   const vertices=new Map<number,number>();
   const active=(i:number,j:number)=>Boolean(surface.mask[i]?.[j])&&Number.isFinite(surface.pitElevation[i]?.[j]);
   const design=surface.benchDesign;
@@ -768,6 +769,8 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     return Math.sqrt(nearest);
   };
 
+  // Realism: blur the 25 m raster staircase out of the crest-distance field (visual interpretation only).
+  const smoothDistance=PIT_BENCH_REALISM&&crestEdges.length?buildSmoothedDistanceField(surface.width,surface.height,distanceToCrest):distanceToCrest;
   // Sample the surveyed crest along strike to avoid transferring each
   // hillside bump to every tread. Keep the actual terrain at the outer edge.
   const crestProfile=crestRows.map((_,j)=>{
@@ -781,7 +784,7 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     const u=ix/subdivisions-.5,v=iz/subdivisions-.5;
     const x=surface.x0+u*surface.dx,z=surface.z0+v*surface.dz;
     const ground=height(x,z);
-    const distance=distanceToCrest(u,v);
+    const distance=smoothDistance(u,v);
     const row=THREE.MathUtils.clamp(v,0,surface.height-1);
     const j=Math.floor(row);
     const crest=THREE.MathUtils.lerp(crestProfile[j]??ground,crestProfile[j+1]??ground,row-j);
@@ -800,6 +803,7 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     const rock=1+Math.sin(x*.19+z*.07)*Math.sin(z*.23-x*.05)*.05*wall;
     const depthDarkening=1-Math.min(1,Math.max(0,ground-y)/PIT_AO_DEPTH_M)*.38;
     shade.multiplyScalar(rock*depthDarkening);
+    if(PIT_BENCH_REALISM)shadeBench({x,z,y,face,treadRun:Math.max(0,within-faceRun),benchPitch,faceRun,depthBelowGround:ground-y,maxDepth:depthLimit||PIT_AO_DEPTH_M},shade);
     const index=positions.length/3;
     positions.push(x,y,z);
     colors.push(shade.r,shade.g,shade.b);

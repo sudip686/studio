@@ -41,6 +41,7 @@ import {
 } from '@/lib/assay/intercepts';
 import {DEFAULT_LAYER_SETTINGS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
 import TangaTransparency from './TangaTransparency';
+import {OpsReplay, drapedLine, type OpsBridge} from '@/lib/deck/mine-ops-replay';
 import {placeLabels, type LabelCandidate, type Rect} from '@/lib/labels/declutter';
 
 // Keep the detailed factory model and downstream end-use scenes out of the
@@ -326,6 +327,8 @@ type TangaThreeGeologySceneProps = {
   onLayerOpacity?: (id: DeckLayerId, opacity: number) => void;
   pitGradeFocus?: string | null;
   pitBlocksFocus?: boolean;
+  /** Mine-planning "Run a day at the pits" slide: shared replay state, read each frame. */
+  opsBridge?: OpsBridge;
   terrainCompare?: {enabled: boolean; split: number};
   onTerrainCompareSplit?: (split: number) => void;
   inspectionMode?: boolean;
@@ -2355,6 +2358,7 @@ export default function TangaThreeGeologyScene({
   onLayerOpacity,
   pitGradeFocus = null,
   pitBlocksFocus = false,
+  opsBridge,
   terrainCompare = {enabled: false, split: 50},
   onTerrainCompareSplit,
   inspectionMode = false,
@@ -2454,6 +2458,7 @@ export default function TangaThreeGeologyScene({
   useEffect(()=>{if(surfaceOpacity===null)resetSurfaceRef.current?.();},[surfaceOpacity]);
   const surfaceOpacityRef=useRef<number|null>(null);surfaceOpacityRef.current=surfaceOpacity;
   const pitBlocksFocusRef=useRef(pitBlocksFocus);pitBlocksFocusRef.current=pitBlocksFocus;
+  const opsBridgeRef=useRef(opsBridge);opsBridgeRef.current=opsBridge;
   useEffect(()=>{if(surfaceOpacityRef.current===null)resetSurfaceRef.current?.();},[pitBlocksFocus]);
   const [resourceCutoff, setResourceCutoff] = useState(3);
   const [resourceCutoffMax, setResourceCutoffMax] = useState(12);
@@ -2846,6 +2851,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     let processPlant: THREE.Group | null = null;
     let plantRoofMeshes: THREE.Mesh[] = [];
     let developmentInfrastructure: THREE.Group | null = null;
+    let opsReplay: OpsReplay | null = null;
     let siteCampus:THREE.Group|null=null;
     let campusFacilities:CampusFacility[]=[];
     let mineCampusReady=false;
@@ -5533,6 +5539,36 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           const pit = sitePlan.pits[0];
           lastMotionElapsed=clock.getElapsedTime();
           if (pit) {
+            // "Run a day at the pits": display-only replay on the generated corridors above.
+            // The waste corridor is planned after the scene is ready so it never delays first paint.
+            if(opsBridgeRef.current&&haulRoute&&haulRoute.length>1){
+              const oreRoute=haulRoute.map(point=>point.clone());
+              const wasteFacility=campusFacilities.find(f=>f.id==='waste');
+              const otherPit=plannedPits.find((_,index)=>index!==activePitIndex)??plannedPits[0];
+              const opsStage=stage,opsHeight=siteHeight,opsPits=sitePlan.pits;
+              void (async()=>{
+                try{
+                  let wasteRoute:THREE.Vector3[]|null=null;
+                  if(wasteFacility&&otherPit){
+                    const n=wasteFacility.footprint.length;
+                    const target:Point2=[wasteFacility.footprint.reduce((sum,[px])=>sum+px,0)/n,wasteFacility.footprint.reduce((sum,[,pz])=>sum+pz,0)/n];
+                    const dir=new THREE.Vector2(target[0]-otherPit.centre[0],target[1]-otherPit.centre[1]).normalize();
+                    let start:Point2=[otherPit.centre[0],otherPit.centre[1]];
+                    for(let step=0;step<400&&inside(start,otherPit.ring);step++)start=[start[0]+dir.x*10,start[1]+dir.y*10];
+                    start=[start[0]+dir.x*30,start[1]+dir.y*30];
+                    wasteRoute=await planHaulRoute(start,target,[],opsPits,opsHeight,undefined,()=>cancelled);
+                    if(!wasteRoute||wasteRoute.length<2)wasteRoute=drapedLine(start,target,opsHeight);
+                  }
+                  if(cancelled)return;
+                  const replay=new OpsReplay({oreHaul:oreRoute,wasteHaul:wasteRoute??undefined});
+                  opsStage.add(replay.root);
+                  opsReplay=replay;
+                  const shared=opsBridgeRef.current;
+                  if(shared){shared.routeLengthM={...replay.routeLengthM};shared.routesReady=true;}
+                  host.dataset.opsReplay=`ready · ore ${Math.round(replay.routeLengthM.oreHaul??0)} m · waste ${Math.round(replay.routeLengthM.wasteHaul??0)} m · illustrative corridors`;
+                }catch(error){host.dataset.opsReplay='unavailable';}
+              })();
+            }
             const bounds=new THREE.Box3();
             for(const p of sitePlan.pits)for(const [x,z] of p.ring)bounds.expandByPoint(new THREE.Vector3(x,p.surface-p.depth*.25,z));
             if(sitePlan.plant){const [x,z]=sitePlan.plant;const y=processPlant?.position.y??0;for(const sign of [-1,1])bounds.expandByPoint(new THREE.Vector3(x+sign*125,y,z+sign*125));}
@@ -6304,7 +6340,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         });
       }
       for(const item of haulTrucks){
-        item.mesh.visible=(mineSequenceDriven?mineSequenceProgress>=.62:beat>=2)&&layerSettingsRef.current.context.visible;
+        item.mesh.visible=(mineSequenceDriven?mineSequenceProgress>=.62:beat>=2)&&layerSettingsRef.current.context.visible&&!opsBridgeRef.current?.active;
         item.trail.visible=item.mesh.visible;
         const sequenceSpeed=mineSequenceDriven?THREE.MathUtils.lerp(1.45,.72,mineSequenceProgress):1;
         const phase=(motionTime/(item.legDuration/sequenceSpeed)+item.offset)%2,returning=phase>1;
@@ -6320,6 +6356,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         item.trail.instanceMatrix.needsUpdate=true;
       }
       host.dataset.truckVisible=String(Boolean(haulTrucks[0]?.mesh.visible));
+      if(opsReplay&&opsBridgeRef.current)opsReplay.update(opsBridgeRef.current,paused?0:Math.min(.5,elapsed-lastMotionElapsed));
       // Show grade cells only during the pit-concept beat. Site overview and
       // processing shots use the same camera/story state for their own work;
       // carrying the blocks into those views makes the opening site read as a
@@ -6623,6 +6660,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
 
     return () => {
       cancelled = true;
+      opsReplay?.dispose();
+      if(opsBridgeRef.current){opsBridgeRef.current.routesReady=false;opsBridgeRef.current.routeLengthM={};}
       pitBlockRetryRef.current=null;
       cancelTerrainUpgrade?.();
       cancelTerrainUpgrade = null;

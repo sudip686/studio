@@ -45,6 +45,8 @@ import {type TangaChapterId, WORK_MILESTONES} from '@/data/tanga-evidence';
 import {DECK_LAYERS, DEFAULT_LAYER_SETTINGS, type DeckLayerId, type DeckLayerSettings} from '@/lib/deck/layers';
 import {MAPPED_SURFACE_UNITS} from '@/lib/deck/geology-palette';
 import {presentationBuild} from '@/lib/presentation-build';
+import {createOpsBridge, type OpsBridge} from '@/lib/deck/mine-ops-replay';
+import {TangaMineOpsPanel} from './TangaMineOpsPanel';
 import {
   DECK_PRELOAD_ASSETS,
   DECK_PRELOAD_ASSET_LABELS,
@@ -918,6 +920,7 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
     {id: 'services', label: 'Site services', detail: 'Workshop, laboratory, offices and site-water provision', threeAction: 'siteServices'},
     {id:'tailings',label:'Tailings and water',detail:'Distinguish the illustrative tailings cell and separate ponds',threeAction:'tailingsView'},
     {id:'campus',label:'Lowland site from above',detail:'Read the relationships across the conceptual campus',threeAction:'campusView'},
+    {id:'ops-sim',label:'Run a day at the pits',detail:'Replay 24 h of truck and shovel cycles on the conceptual pits. Fleet and cycle times are assumed.',threeAction:'siteOblique'},
   ],
   comparison: [
     {id: 'site', label: 'From mine site to coast', detail: 'Reorient above the Tanga project before following the connection to the port.', view: VIEW_STATES.comparison},
@@ -4964,6 +4967,9 @@ export default function TangaDeckWorkbench() {
   const activeShots = STORY_SHOTS[activeMode] ?? [];
   const activeChapterTourName = activeMode === 'mine_planning' ? 'Mine-site flyover' : null;
   const activeShot = activeShots[Math.min(activeShotIndex, Math.max(0, activeShots.length - 1))];
+  const opsBridgeRef = useRef<OpsBridge>(null as unknown as OpsBridge);
+  if (!opsBridgeRef.current) opsBridgeRef.current = createOpsBridge();
+  const opsSimSlide = activeMode === 'mine_planning' && activeShot?.id === 'ops-sim';
   const isFirstStory = activeStoryIndex <= 0 && activeShotIndex <= 0;
   const isLastStory = activeStoryIndex >= STORY_STEPS.length - 1 && activeShotIndex >= activeShots.length - 1;
 
@@ -6143,6 +6149,7 @@ export default function TangaDeckWorkbench() {
           onLayerOpacity={setLayerOpacity}
           pitGradeFocus={pitGradeFocus}
           pitBlocksFocus={activeMode==='mine_planning'&&['pit-blocks','north-pit','south-pit'].includes(activeShot?.id??'')}
+          opsBridge={opsBridgeRef.current}
           terrainCompare={{enabled: surfaceConceptView, split: surfaceCompareSplit}}
           onTerrainCompareSplit={setSurfaceCompareSplit}
           inspectionMode={isExploreMode}
@@ -7334,7 +7341,8 @@ export default function TangaDeckWorkbench() {
           setIsExecutiveTour(false);
           if (returningToStory) applyStoryShot(activeMode,activeShotIndex);
         }}/>
-      {!isExploreMode && !(activeMode === 'subsurface' && activeShotIndex < 3) && <TangaChapterStoryPanel
+      {opsSimSlide && !isExploreMode && <TangaMineOpsPanel bridge={opsBridgeRef.current} />}
+      {!isExploreMode && !opsSimSlide && !(activeMode === 'subsurface' && activeShotIndex < 3) && <TangaChapterStoryPanel
         chapter={activeMode as TangaChapterId}
         routeTarget={routeTarget}
         routeDistanceInfo={activeMode === 'accessibility' ? {
