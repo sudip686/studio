@@ -33,7 +33,7 @@ function describe(result: SimResult) {
 }
 
 export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
-  const [fleet, setFleet] = useState<Fleet>({trucks: 14, capKmh: null});
+  const [fleet, setFleet] = useState<Fleet>({trucks: DEFAULT_SIM_CONFIG.trucks, capKmh: null});
   const history = useRef<Fleet[]>([]);
   const [result, setResult] = useState<SimResult | null>(null);
   const [cases, setCases] = useState<{label: string; totalT: number; queue: number}[]>([]);
@@ -90,11 +90,12 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
     return res;
   };
 
+  const fleets = [Math.max(2, fleet.trucks - 2), fleet.trucks, Math.min(30, fleet.trucks + 3)];
   const compare = () => {
-    say('user', 'Compare 12, 14 and 17 trucks.');
-    const tree = runScenarioTree(configFor(bridge, fleet), [12, 14, 17], [null]);
+    say('user', `Compare ${fleets.join(', ')} trucks.`);
+    const tree = runScenarioTree(configFor(bridge, fleet), fleets, [fleet.capKmh]);
     setCases(tree.map(({spec, result: r}) => ({label: `${spec.trucks} trucks`, totalT: r.totalT, queue: r.queueShare})));
-    const base = tree.find(t => t.spec.trucks === 14)!.result.totalT;
+    const base = tree.find(t => t.spec.trucks === fleet.trucks)!.result.totalT;
     const lines = tree.map(({spec, result: r}) => `${spec.trucks}: ${kt(r.totalT)} (${r.totalT >= base ? '+' : ''}${(((r.totalT - base) / base) * 100).toFixed(1)}%)`).join(' · ');
     say('assistant', `${lines}. More trucks add tonnes only until the shovels saturate; queuing shows where that happens.`, 'run_scenario_tree · 3 cases');
   };
@@ -126,7 +127,7 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
     if (n && /truck/.test(t)) return apply({...fleet, trucks: Math.min(30, Math.max(2, n))}, undefined, text);
     if (/simulat|run/.test(t)) return apply(fleet, undefined, text);
     say('user', text);
-    say('assistant', 'I can simulate, add or remove trucks, cap the road speed, compare 12·14·17, name the worst road, or undo.');
+    say('assistant', 'I can simulate, add or remove trucks, cap the road speed, compare fleets, name the worst road, or undo.');
   };
 
   const togglePlay = () => { bridge.playing = !bridge.playing; setPlaying(bridge.playing); };
@@ -170,6 +171,16 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
         <div><span className="ops-label">Queuing</span><strong>{result ? pct(result.queueShare) : '–'}</strong></div>
       </section>
 
+      <footer className="ops-replay">
+        <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause replay' : 'Play replay'}>{playing ? 'Ⅱ' : '▶'}</button>
+        <div className="ops-time">
+          <div><output>{clock(clockSec)}</output><select aria-label="Replay speed" value={speed} onChange={e => changeSpeed(Number(e.target.value))}>
+            <option value={300}>300×</option><option value={600}>600×</option><option value={1800}>1800×</option>
+          </select></div>
+          <input type="range" aria-label="Replay time" min={0} max={86400} step={60} value={clockSec} onChange={e => scrub(Number(e.target.value))} />
+        </div>
+      </footer>
+
       {cases.length > 1 && (
         <section className="ops-cases" aria-label="Scenario comparison">
           {cases.map(c => (
@@ -199,7 +210,7 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
       <div className="ops-chips">
         <button type="button" onClick={() => apply(fleet, undefined, 'Simulate 24 hours with the current fleet.')}>Simulate</button>
         <button type="button" onClick={() => apply({...fleet, trucks: Math.min(30, fleet.trucks + 3)}, undefined, 'Add 3 trucks.')}>Add 3 trucks</button>
-        <button type="button" onClick={compare}>Compare 12 · 14 · 17</button>
+        <button type="button" onClick={compare}>Compare {fleets.join(' · ')}</button>
         <button type="button" onClick={worstRoad}>Worst road</button>
         <button type="button" onClick={undo}>Undo</button>
       </div>
@@ -209,15 +220,6 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
         <button type="submit">Ask</button>
       </form>
 
-      <footer className="ops-replay">
-        <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause replay' : 'Play replay'}>{playing ? 'Ⅱ' : '▶'}</button>
-        <div className="ops-time">
-          <div><output>{clock(clockSec)}</output><select aria-label="Replay speed" value={speed} onChange={e => changeSpeed(Number(e.target.value))}>
-            <option value={300}>300×</option><option value={600}>600×</option><option value={1800}>1800×</option>
-          </select></div>
-          <input type="range" aria-label="Replay time" min={0} max={86400} step={60} value={clockSec} onChange={e => scrub(Number(e.target.value))} />
-        </div>
-      </footer>
 
       <button type="button" className="ops-assume" aria-expanded={showAssumptions} onClick={() => setShowAssumptions(v => !v)}>Assumptions &amp; limits</button>
       {showAssumptions && <ul className="ops-assumptions">{SIM_ASSUMPTIONS.map(a => <li key={a}>{a}</li>)}</ul>}

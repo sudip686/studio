@@ -920,7 +920,7 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
     {id: 'services', label: 'Site services', detail: 'Workshop, laboratory, offices and site-water provision', threeAction: 'siteServices'},
     {id:'tailings',label:'Tailings and water',detail:'Distinguish the illustrative tailings cell and separate ponds',threeAction:'tailingsView'},
     {id:'campus',label:'Lowland site from above',detail:'Read the relationships across the conceptual campus',threeAction:'campusView'},
-    {id:'ops-sim',label:'Run a day at the pits',detail:'Replay 24 h of truck and shovel cycles on the conceptual pits. Fleet and cycle times are assumed.',threeAction:'siteOblique'},
+    {id:'ops-sim',label:'Run a day at the pits',detail:'Replay 24 h of truck and shovel cycles on the conceptual pits. Fleet and cycle times are assumed.',threeAction:'feedPoint'},
   ],
   comparison: [
     {id: 'site', label: 'From mine site to coast', detail: 'Reorient above the Tanga project before following the connection to the port.', view: VIEW_STATES.comparison},

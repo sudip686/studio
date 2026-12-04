@@ -46,7 +46,7 @@ export const DEFAULT_SIM_ROADS: Record<SimRoadId, SimRoad> = {
 };
 
 export const DEFAULT_SIM_CONFIG: SimConfig = {
-  trucks: 14,
+  trucks: 8,
   hours: 24,
   seed: 1,
   payloadT: 36,

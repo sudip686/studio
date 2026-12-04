@@ -5527,6 +5527,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
 
             // "Run a day at the pits": display-only replay on the generated corridors above.
             // The waste corridor is planned after the scene is ready so it never delays first paint.
+            host.dataset.opsGate=JSON.stringify({bridge:Boolean(opsBridgeRef.current),pits:plannedPits.length});
+            try{
             if(opsBridgeRef.current&&plannedPits.length){
               const generatedOre=host.dataset.haulRouteStatus?.startsWith('generated')&&haulRoute&&haulRoute.length>1?haulRoute.map(point=>point.clone()):null;
               const wasteFacility=campusFacilities.find(f=>f.id==='waste');
@@ -5564,6 +5566,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                 }catch(error){host.dataset.opsReplay=`unavailable: ${error instanceof Error?error.message:String(error)}`;}
               })();
             }
+            }catch(error){host.dataset.opsReplay=`setup failed: ${error instanceof Error?error.message:String(error)}`;}
             processMarker=new THREE.Mesh(new THREE.SphereGeometry(2,8,6),new THREE.MeshBasicMaterial({color:0xffb760}));plant.add(processMarker);
             // PaulSam separates mine-to-feed haulage from the downhill conveyor.
             // The road is a separate generated display corridor, not a reported
@@ -6365,7 +6368,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         item.trail.instanceMatrix.needsUpdate=true;
       }
       host.dataset.truckVisible=String(Boolean(haulTrucks[0]?.mesh.visible));
-      if(opsReplay&&opsBridgeRef.current)opsReplay.update(opsBridgeRef.current,paused?0:Math.min(.5,elapsed-lastMotionElapsed));
+      if(opsReplay&&opsBridgeRef.current)opsReplay.update(opsBridgeRef.current,0);
       // Show grade cells only during the pit-concept beat. Site overview and
       // processing shots use the same camera/story state for their own work;
       // carrying the blocks into those views makes the opening site read as a

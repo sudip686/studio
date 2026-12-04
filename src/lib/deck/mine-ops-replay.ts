@@ -65,7 +65,7 @@ function ribbon(points: THREE.Vector3[], halfWidth: number, lift: number) {
 
 type TruckRig = {group: THREE.Group; load: THREE.Mesh; legs: SimLeg[]; cursor: number};
 
-const QUEUE_SPACING_M = 11;
+const QUEUE_SPACING_M = 26;
 
 const COOL = new THREE.Color(0x4fa3c7), WARM = new THREE.Color(0xe5b25a), HOT = new THREE.Color(0xff8a4c);
 
@@ -88,7 +88,7 @@ export class OpsReplay {
       if (!points || points.length < 2) continue;
       this.lengths[id] = polylineLength(points);
       const mesh = new THREE.Mesh(
-        ribbon(points, 4.2, 0.9),
+        ribbon(points, 7, 1.2),
         new THREE.MeshBasicMaterial({color: COOL, transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}),
       );
       mesh.name = `Road waiting overlay · ${id}`;
@@ -122,7 +122,7 @@ export class OpsReplay {
     const boom = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 12), body); boom.position.set(0, 6.4, 6.2); boom.rotation.x = -.35;
     g.add(base, cab, boom);
     g.position.copy(at).add(new THREE.Vector3(9, 0, 9));
-    g.scale.setScalar(1.15);
+    g.scale.setScalar(2.2);
     return g;
   }
 
@@ -135,7 +135,7 @@ export class OpsReplay {
     for (const leg of result.legs) byTruck[leg.truck]?.push(leg);
     for (let truck = 0; truck < result.config.trucks; truck++) {
       const group = this.truckTemplate.clone(true);
-      group.scale.setScalar(1.25);
+      group.scale.setScalar(3);
       group.name = `Replay truck T-${String(truck + 1).padStart(2, '0')}`;
       const load = this.mound.clone();
       group.add(load);
@@ -181,7 +181,14 @@ export class OpsReplay {
     }
   }
 
+  private lastNow = 0;
+
+  /** `deltaSec` is ignored when non-positive: the replay keeps its own wall clock. */
   update(bridge: OpsBridge, deltaSec: number, groundYOffset = 0) {
+    const now = performance.now();
+    const own = this.lastNow ? Math.min(0.5, (now - this.lastNow) / 1000) : 0;
+    this.lastNow = now;
+    if (!(deltaSec > 0)) deltaSec = own;
     this.root.visible = bridge.active && Boolean(bridge.result);
     if (!bridge.active) return;
     if (bridge.playing && bridge.result) {
