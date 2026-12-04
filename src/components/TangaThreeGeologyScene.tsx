@@ -5547,7 +5547,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               const orePit=plannedPits[Math.max(0,activePitIndex)];
               const wastePit=plannedPits.find((_,index)=>index!==activePitIndex)??orePit;
               const feedTarget:Point2=[feed[0],feed[1]];
-              const opsStage=stage,opsHeight=siteHeight,opsPits=sitePlan.pits;
+              const opsStage=stage,opsHeight=siteHeight;
               // Walk from the pit centre toward the target until clear of the pit ring.
               const pitExit=(pit:typeof orePit,target:Point2):Point2=>{
                 const dir=new THREE.Vector2(target[0]-pit.centre[0],target[1]-pit.centre[1]);
@@ -5556,11 +5556,9 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                 for(let step=0;step<600&&inside(at,pit.ring);step++)at=[at[0]+dir.x*10,at[1]+dir.y*10];
                 return [at[0]+dir.x*30,at[1]+dir.y*30];
               };
-              const corridor=async(from:Point2,to:Point2)=>{
-                let route:THREE.Vector3[]|null=null;
-                try{route=await planHaulRoute(from,to,[],opsPits,opsHeight,undefined,()=>cancelled);}catch{route=null;}
-                return route&&route.length>1?route:drapedLine(from,to,opsHeight);
-              };
+              // Straight terrain-draped corridors: instant and deterministic (the route planner can take minutes).
+              const corridor=async(from:Point2,to:Point2)=>drapedLine(from,to,opsHeight);
+              host.dataset.opsReplay='building';
               void (async()=>{
                 try{
                   const oreRoute=generatedOre??await corridor(pitExit(orePit,feedTarget),feedTarget);
