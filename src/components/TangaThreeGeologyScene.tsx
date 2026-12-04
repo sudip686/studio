@@ -5541,23 +5541,34 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           if (pit) {
             // "Run a day at the pits": display-only replay on the generated corridors above.
             // The waste corridor is planned after the scene is ready so it never delays first paint.
-            if(opsBridgeRef.current&&haulRoute&&haulRoute.length>1){
-              const oreRoute=haulRoute.map(point=>point.clone());
+            if(opsBridgeRef.current&&plannedPits.length){
+              const generatedOre=host.dataset.haulRouteStatus?.startsWith('generated')&&haulRoute&&haulRoute.length>1?haulRoute.map(point=>point.clone()):null;
               const wasteFacility=campusFacilities.find(f=>f.id==='waste');
-              const otherPit=plannedPits.find((_,index)=>index!==activePitIndex)??plannedPits[0];
+              const orePit=plannedPits[Math.max(0,activePitIndex)];
+              const wastePit=plannedPits.find((_,index)=>index!==activePitIndex)??orePit;
+              const feedTarget:Point2=[feed[0],feed[1]];
               const opsStage=stage,opsHeight=siteHeight,opsPits=sitePlan.pits;
+              // Walk from the pit centre toward the target until clear of the pit ring.
+              const pitExit=(pit:typeof orePit,target:Point2):Point2=>{
+                const dir=new THREE.Vector2(target[0]-pit.centre[0],target[1]-pit.centre[1]);
+                if(dir.lengthSq()<1)dir.set(1,0);dir.normalize();
+                let at:Point2=[pit.centre[0],pit.centre[1]];
+                for(let step=0;step<600&&inside(at,pit.ring);step++)at=[at[0]+dir.x*10,at[1]+dir.y*10];
+                return [at[0]+dir.x*30,at[1]+dir.y*30];
+              };
+              const corridor=async(from:Point2,to:Point2)=>{
+                let route:THREE.Vector3[]|null=null;
+                try{route=await planHaulRoute(from,to,[],opsPits,opsHeight,undefined,()=>cancelled);}catch{route=null;}
+                return route&&route.length>1?route:drapedLine(from,to,opsHeight);
+              };
               void (async()=>{
                 try{
+                  const oreRoute=generatedOre??await corridor(pitExit(orePit,feedTarget),feedTarget);
                   let wasteRoute:THREE.Vector3[]|null=null;
-                  if(wasteFacility&&otherPit){
+                  if(wasteFacility&&wasteFacility.footprint.length){
                     const n=wasteFacility.footprint.length;
                     const target:Point2=[wasteFacility.footprint.reduce((sum,[px])=>sum+px,0)/n,wasteFacility.footprint.reduce((sum,[,pz])=>sum+pz,0)/n];
-                    const dir=new THREE.Vector2(target[0]-otherPit.centre[0],target[1]-otherPit.centre[1]).normalize();
-                    let start:Point2=[otherPit.centre[0],otherPit.centre[1]];
-                    for(let step=0;step<400&&inside(start,otherPit.ring);step++)start=[start[0]+dir.x*10,start[1]+dir.y*10];
-                    start=[start[0]+dir.x*30,start[1]+dir.y*30];
-                    wasteRoute=await planHaulRoute(start,target,[],opsPits,opsHeight,undefined,()=>cancelled);
-                    if(!wasteRoute||wasteRoute.length<2)wasteRoute=drapedLine(start,target,opsHeight);
+                    wasteRoute=await corridor(pitExit(wastePit,target),target);
                   }
                   if(cancelled)return;
                   const replay=new OpsReplay({oreHaul:oreRoute,wasteHaul:wasteRoute??undefined});
@@ -5566,7 +5577,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                   const shared=opsBridgeRef.current;
                   if(shared){shared.routeLengthM={...replay.routeLengthM};shared.routesReady=true;}
                   host.dataset.opsReplay=`ready · ore ${Math.round(replay.routeLengthM.oreHaul??0)} m · waste ${Math.round(replay.routeLengthM.wasteHaul??0)} m · illustrative corridors`;
-                }catch(error){host.dataset.opsReplay='unavailable';}
+                }catch(error){host.dataset.opsReplay=`unavailable: ${error instanceof Error?error.message:String(error)}`;}
               })();
             }
             const bounds=new THREE.Box3();

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {CONCEPT, inside, insetCrest, type CandidatePit, type Point2, type SourcePitSurface} from './site-planning';
 import {addPlantDetail, batchPlantMeshes, PLANT_PROCESS_STAGES} from './mine-plant-detail';
 import {SITE_EARTHWORK_OPACITY} from './stable-materials';
-import {PIT_BENCH_REALISM,PIT_SUBDIVISIONS_LEGACY,PIT_SUBDIVISIONS_REALISM,buildSmoothedDistanceField,shadeBench} from './pit-bench-realism';
+import {PIT_BENCH_REALISM,PIT_MAX_VERTICES,PIT_SUBDIVISIONS_LEGACY,PIT_SUBDIVISIONS_REALISM,buildSmoothedDistanceField,shadeBench} from './pit-bench-realism';
 
 /** Illustrative industrial campus: 400 × 280 local units, scaled to CONCEPT. */
 export function buildConcentrator(options: {deferPlantDetail?: boolean; processCutaway?: boolean} = {}) {
@@ -731,7 +731,12 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
   // a shadowed toe, and darkening with depth. Colour only: the registered RF1 elevations are untouched.
   const tread=new THREE.Color(0xc4aa84),batter=new THREE.Color(0x6c5440),crestTone=new THREE.Color(0xe3d2b0),toeTone=new THREE.Color(0x45362a),shade=new THREE.Color();
   const PIT_AO_DEPTH_M=70;
-  const subdivisions=PIT_BENCH_REALISM?PIT_SUBDIVISIONS_REALISM:PIT_SUBDIVISIONS_LEGACY;
+  // Realism needs finer vertices, but cap the mesh so the GPU is never overloaded (context loss).
+  let activeCells=0;
+  for(let i=0;i<surface.width;i++)for(let j=0;j<surface.height;j++)if(surface.mask[i]?.[j]&&Number.isFinite(surface.pitElevation[i]?.[j]))activeCells++;
+  const subdivisions=PIT_BENCH_REALISM
+    ?Math.max(PIT_SUBDIVISIONS_LEGACY,Math.min(PIT_SUBDIVISIONS_REALISM,Math.floor(Math.sqrt(PIT_MAX_VERTICES/Math.max(1,activeCells)))))
+    :PIT_SUBDIVISIONS_LEGACY;
   const vertices=new Map<number,number>();
   const active=(i:number,j:number)=>Boolean(surface.mask[i]?.[j])&&Number.isFinite(surface.pitElevation[i]?.[j]);
   const design=surface.benchDesign;

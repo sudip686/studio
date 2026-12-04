@@ -48,3 +48,5 @@
 .ops-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:900px){.ops-panel{left:12px;right:12px;width:auto;top:auto;bottom:88px;max-height:46vh}}
 @media (prefers-reduced-motion:reduce){.ops-panel *{transition:none!important}}
+/* Cinema mode hides unlisted deck children; this slide needs its panel. */
+.tanga-deck.tanga-deck--cinema > .ops-panel{display:flex!important}

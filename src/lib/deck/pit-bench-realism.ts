@@ -8,7 +8,9 @@ import * as THREE from 'three';
  */
 export const PIT_BENCH_REALISM = true;
 /** Vertex spacing needs to be finer than a ~3.6 m bench face to show it at all. */
-export const PIT_SUBDIVISIONS_REALISM = 10;
+export const PIT_SUBDIVISIONS_REALISM = 8;
+/** Upper bound on vertices per pit mesh; subdivisions drop toward legacy if exceeded. */
+export const PIT_MAX_VERTICES = 200_000;
 export const PIT_SUBDIVISIONS_LEGACY = 4;
 
 function hash2(x: number, y: number) {
