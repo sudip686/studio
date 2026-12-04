@@ -281,6 +281,8 @@ export default function TangaClosingFlythrough({onClose}: {onClose: () => void})
         titleTexture?.dispose();
         grid.dispose();
         renderer.dispose();
+        // Release the GPU context now; leaked contexts make Chrome drop the oldest one (the map).
+        renderer.forceContextLoss();
         renderer.domElement.remove();
       };
       mount.append(renderer.domElement);

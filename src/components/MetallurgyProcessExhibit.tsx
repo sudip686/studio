@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {cameraEase} from '@/lib/deck/presentation-motion';
 import {buildConcentrator} from '@/lib/deck/mine-scene';
+import {loadBlenderModels} from '@/lib/deck/blender-models';
 import MetallurgyEvidenceBoard from './MetallurgyEvidenceBoard';
 import {MET_GROUPS} from '@/lib/deck/metallurgy-plant';
 import {FLOTATION_SECTION_ORIGIN, createPlantProcessMotion} from '@/lib/deck/plant-process-motion';
@@ -20,6 +21,8 @@ import {createPostStack, type PostStack} from '@/lib/deck/post-stack';
 const BLUEPRINT_BG = new THREE.Color('#05080b');
 const BLUEPRINT_EDGE = 0x6fe0ff;
 const BLUEPRINT_TINT = new THREE.Color(0x10202a);
+const METALLURGY_DRIFT_YAW = THREE.MathUtils.degToRad(5);
+const METALLURGY_DRIFT_AXIS = new THREE.Vector3(0, 1, 0);
 
 const PROCESS = [
   {id: 'feed', title: 'Feed & crushing', short: 'Feed', point: [-44, 8, -8] as const, hasRoof: true, input: 'Mine feed', output: 'Prepared feed', description: 'Receive and crush conceptual mine feed, then carry prepared material toward milling.', motion: 'Feed advances on the receiving conveyor.', basis: 'IMO Appendix D · A.1: laboratory stage crushing and sample splitting. Conveyor, industrial equipment and layout are conceptual.'},
@@ -73,9 +76,16 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
   const plantTourStepRef = useRef(plantTourStep);
   const fullStoryActiveRef = useRef(false);
 
+  // Build the factory once the Blender equipment has loaded (or timed out).
+  const [modelsReady, setModelsReady] = useState(false);
+  // Cinema hotspots: projected process-area anchors, refreshed only when they move.
+  const hotspotHoldRef = useRef(false);
+  const [hotspots, setHotspots] = useState<Array<{id: string; title: string; index: number; x: number; y: number}>>([]);
+  useEffect(() => { let live = true; void loadBlenderModels().then(() => { if (live) setModelsReady(true); }); return () => { live = false; }; }, []);
+
   useEffect(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element || !modelsReady) return;
     const recoveryView = recoveryViewRef.current;
     setError('');
     let renderer: THREE.WebGLRenderer;
@@ -177,24 +187,33 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
       });
     }
     // Light concrete (the plant pad and slabs) blows out under bloom; hold it to a dark blueprint tone.
-    const concreteStates: Array<{material: THREE.MeshStandardMaterial; color: THREE.Color; emissive: THREE.Color; roughness: number}> = [];
+    const concreteStates: Array<{material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; color: THREE.Color; emissive?: THREE.Color; roughness?: number}> = [];
     function collectConcrete() {
       const seen = new Set<THREE.Material>();
       const consider = (mesh: THREE.Mesh) => {
         const material = mesh.material;
-        if (Array.isArray(material) || seen.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return;
-        seen.add(material);
-        concreteStates.push({material, color: material.color.clone(), emissive: material.emissive.clone(), roughness: material.roughness});
+        if (Array.isArray(material) || seen.has(material)) return;
+        // The pad and slabs use unlit MeshBasicMaterial; they bloom hardest of all.
+        if (material instanceof THREE.MeshStandardMaterial) {
+          seen.add(material);
+          concreteStates.push({material, color: material.color.clone(), emissive: material.emissive.clone(), roughness: material.roughness});
+        } else if (material instanceof THREE.MeshBasicMaterial) {
+          seen.add(material);
+          concreteStates.push({material, color: material.color.clone()});
+        }
       };
-      const pad = plant.getObjectByName('Plant pad') as THREE.Mesh | undefined;
-      if (pad?.isMesh) consider(pad);
+      for (const name of ['Plant pad', 'Plant yard hardstand finish']) {
+        const pad = plant.getObjectByName(name) as THREE.Mesh | undefined;
+        if (pad?.isMesh) consider(pad);
+      }
       // Every other light surface (cladding, roofs, slabs) would also blow out under bloom.
       plant.traverse(object => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material) || mesh.userData.blueprintEdge) return;
-        const material = mesh.material as THREE.MeshStandardMaterial;
+        const material = mesh.material as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
+        if (!(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) || (material.toneMapped === false && !material.userData.blueprintDim)) return;
         const lum = material.color ? (material.color.r + material.color.g + material.color.b) / 3 : 0;
-        if (lum > .3) consider(mesh);
+        if (lum > .3 || material.userData.blueprintDim) consider(mesh);
       });
     }
     function applyBlueprint(on: boolean) {
@@ -202,14 +221,22 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
       if (!concreteStates.length) collectConcrete();
       element!.dataset.blueprintMaterials = String(concreteStates.length);
       concreteStates.forEach(({material, color, emissive, roughness}) => {
-        if (on) { material.color.copy(color).multiplyScalar(.14).lerp(BLUEPRINT_TINT, .55); material.emissive.set(0x02080c); material.roughness = .8; }
-        else { material.color.copy(color); material.emissive.copy(emissive); material.roughness = roughness; }
+        const lit = material instanceof THREE.MeshStandardMaterial ? material : null;
+        if (on) { material.color.copy(color).multiplyScalar(lit ? .14 : .1).lerp(BLUEPRINT_TINT, .55); if (lit) { lit.emissive.set(0x02080c); lit.roughness = .8; } }
+        else { material.color.copy(color); if (lit && emissive && roughness !== undefined) { lit.emissive.copy(emissive); lit.roughness = roughness; } }
       });
       if (on && !edgesBuilt) buildEdges();
       plant.traverse(object => { if (object.userData.blueprintEdge) object.visible = on; });
       hemi.intensity = on ? .28 : 1.15; hemi.color.set(on ? 0x6fa8c8 : 0xf1f8ff); hemi.groundColor.set(on ? 0x0b1218 : 0x697778);
       sun.intensity = on ? .7 : 2.2; fill.intensity = on ? .2 : .68; rim.intensity = on ? 3.4 : 0;
       blueprintGrid.visible = on;
+      if (!on && plant.visible) {
+        // Leaving Cinema: restore the daylight exhibit the blueprint loop overrode each frame.
+        scene.background = exhibitSky;
+        scene.fog = landscapeHaze;
+        landscapeHaze.color.copy(exhibitSky);
+        ground.visible = true;
+      }
       if (on && !lowPower) {
         postStack ??= createPostStack(renderer, scene, camera, 'high', {exposure: 1.1, bloomStrength: .9, bloomThreshold: .15});
         postStack?.setSize(element!.clientWidth, element!.clientHeight, lastRatio);
@@ -276,9 +303,10 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
       // lower three-quarter angle, instead of looking nearly straight down.
       const localDirection = next === 'flotation'
         ? new THREE.Vector3(.29, .36, -1).normalize()
+        // ~38° elevation looks down through the opened roof instead of across neighbouring halls.
         : next === 'dewatering'
-          ? new THREE.Vector3(-.68, .78, 1.05).normalize()
-          : new THREE.Vector3(.72, .86, 1.05).normalize();
+          ? new THREE.Vector3(-.55, 1.02, .95).normalize()
+          : new THREE.Vector3(.72, 1.0, 1.05).normalize();
       destination.copy(target).addScaledVector(localDirection, distance);
       moveCamera(animate, true);
     }
@@ -367,17 +395,32 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
         const selectedRoof = !endUseRouteRef.current && !overviewRef.current && openRoofRef.current && roof.userData.plantStage === stageRef.current;
         const baseZ = roof.userData.roofBaseZ ?? roof.position.z;
         const slideSign = Number(roof.userData.roofSlideSign ?? 0);
-        const targetZ = baseZ + (selectedRoof ? slideSign * 18 : 0);
+        const targetZ = baseZ + (selectedRoof ? slideSign * 26 : 0);
         // Move the pitched roof bays outward at their eaves. The center ridge
         // cap eases back visually so the interior opens without loose parts
         // hovering above the building.
-        const targetOpacity = selectedRoof && slideSign === 0 ? .14 : 1;
+        // Fade the opened bays too, so the equipment reads through the cutaway.
+        const targetOpacity = selectedRoof ? (slideSign === 0 ? .1 : .18) : 1;
         const state = roofState.get(roof);
         if (state) { state.z = targetZ; state.opacity = targetOpacity; }
         roof.visible = true;
       });
     }
     viewCommand.current = {frameStage, fitOverview, updateRoofTargets, showEndUse, focusEndUseStep, setEndUseHeroFocus, returnToPlant};
+    let driftWeight = 0, driftClock = 0, lastDriftAt = performance.now();
+    let hotspotKey = '';
+    const hotspotPoint = new THREE.Vector3();
+    function publishHotspots(show: boolean) {
+      const width = element!.clientWidth, height = element!.clientHeight;
+      const next = show && width && height ? PROCESS.map((item, index) => {
+        hotspotPoint.set(item.point[0], item.point[1], item.point[2]);
+        if (item.id === 'flotation') plant.localToWorld(hotspotPoint.set(...FLOTATION_SECTION_ORIGIN).setY(10));
+        hotspotPoint.project(camera);
+        return {id: item.id, title: item.title, index, x: Math.round((hotspotPoint.x * .5 + .5) * width), y: Math.round((-hotspotPoint.y * .5 + .5) * height), z: hotspotPoint.z};
+      }).filter(spot => spot.z < 1 && spot.x > 24 && spot.x < width - 24 && spot.y > 60 && spot.y < height - 60).map(({z: _z, ...spot}) => spot) : [];
+      const key = next.map(spot => `${spot.id}:${spot.x},${spot.y}`).join('|');
+      if (key !== hotspotKey) { hotspotKey = key; setHotspots(next); }
+    }
     let canvasWidth = 0, canvasHeight = 0;
     const resize = () => {
       const width = element.clientWidth, height = element.clientHeight;
@@ -548,7 +591,21 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
           ground.visible = false;
         }
         if (!contextLost && (dirty || animateProcess || tween)) {
+          // Cinema only: slow render-only orbit once the camera has landed; undone right after rendering.
+          // Ease the drift in after a fly-in lands and out when the presenter orbits; hovering a hotspot freezes it.
+          const driftNow = performance.now(), driftStep = Math.min(.1, (driftNow - lastDriftAt) / 1000); lastDriftAt = driftNow;
+          const driftWanted = blueprintOn && !tween && !userOrbit && !reducedMotion.matches;
+          driftWeight += ((driftWanted ? 1 : 0) - driftWeight) * Math.min(1, driftStep * (driftWanted ? .5 : 4));
+          if (driftWanted && !hotspotHoldRef.current) driftClock += driftStep;
+          const drift = driftWeight > .001;
+          const restore = drift ? camera.position.clone() : null;
+          if (drift) {
+            camera.position.sub(controls.target).applyAxisAngle(METALLURGY_DRIFT_AXIS, Math.sin(driftClock * .07) * METALLURGY_DRIFT_YAW * driftWeight).add(controls.target);
+            camera.lookAt(controls.target);
+          }
+          publishHotspots(blueprintOn && plant.visible && !tween);
           if (blueprintOn && postStack) postStack.render(elapsed); else renderer.render(scene, camera);
+          if (restore) { camera.position.copy(restore); camera.lookAt(controls.target); }
           dirty = false;
           element.dataset.cameraPosition = JSON.stringify(camera.position.toArray());
           element.dataset.cameraTarget = JSON.stringify(controls.target.toArray());
@@ -594,7 +651,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
       }
       renderer.domElement.remove();
     };
-  }, [rendererAttempt]);
+  }, [rendererAttempt, modelsReady]);
 
   useEffect(() => {
     if (overview) viewCommand.current?.fitOverview(true);
@@ -716,6 +773,15 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
     </nav>}</div>
     <div className="tanga-factory-body">
       <div className="tanga-process-scene tanga-factory-scene"><div ref={host} className="tanga-process-canvas" data-stage={stage}>
+        {/* Cinema-only (CSS): return from a hotspot fly-in to the whole campus. */}
+        {!overview && !endUseRoute && <button type="button" className="tanga-factory-cinema-back" onClick={() => { stopPlantTour(); if (overviewRef.current) viewCommand.current?.fitOverview(true); setOverview(true); setOpenRoof(false); overviewRef.current = true; openRoofRef.current = false; viewCommand.current?.fitOverview(true); }}>↺ Whole plant</button>}
+        {hotspots.length > 0 && <div className="tanga-factory-hotspots">{hotspots.map(spot => (
+          <button key={spot.id} type="button" className="tanga-factory-hotspot" style={{left: spot.x, top: spot.y}} aria-label={`Fly to ${spot.title}`}
+            onPointerEnter={() => { hotspotHoldRef.current = true; }} onPointerLeave={() => { hotspotHoldRef.current = false; }}
+            onFocus={() => { hotspotHoldRef.current = true; }} onBlur={() => { hotspotHoldRef.current = false; }}
+            onClick={() => { stopPlantTour(); showPlantTourStep(spot.index); setPlantTourComplete(false); window.dispatchEvent(new Event('tanga:manual-exploration')); }}>
+            <i aria-hidden="true"/><span><b>{String(spot.index + 1).padStart(2, '0')}</b>{spot.title}</span>
+          </button>))}</div>}
         <span key={endUseRoute ? `${endUseRoute}-${journeyStep}` : overview ? 'overview' : stage} className="tanga-cinematic-scan" aria-hidden="true"/>
       </div>
         {error && <div className="tanga-factory-error" role="alert"><strong>3D view unavailable</strong><span>{error}</span><div><button type="button" onClick={() => { setError(''); setRendererAttempt(value => value + 1); }}>Retry factory view</button><button type="button" onClick={() => setShowEvidence(true)}>Open laboratory evidence</button></div></div>}

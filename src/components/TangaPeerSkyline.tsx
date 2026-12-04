@@ -134,6 +134,8 @@ export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
+      // Release the GPU context now; leaked contexts make Chrome drop the oldest one (the map).
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     };
   }, [rows]);
@@ -141,7 +143,7 @@ export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
   return <div ref={hostRef} className="tanga-skyline" role="img" aria-label="Peer field skyline: ten reported graphite projects and Tanga, each monolith as tall as its reported contained graphite">
     <p className="tanga-skyline__basis">Reported contained graphite, Mt · selected benchmark set · height to scale</p>
     {rows.map((project, index) => <div key={project.project} ref={element => { labelRefs.current[index] = element; }} className="tanga-skyline__label" data-tanga={project.isTanga ? 'true' : undefined}>
-      <span>{project.project}</span>
+      <span title={project.project}>{project.project}</span>
       <strong>{project.containedGraphiteMt.toLocaleString(undefined, {maximumFractionDigits: 2})} Mt</strong>
     </div>)}
   </div>;

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {CONCEPT, inside, insetCrest, type CandidatePit, type Point2, type SourcePitSurface} from './site-planning';
 import {addPlantDetail, batchPlantMeshes, PLANT_PROCESS_STAGES} from './mine-plant-detail';
 import {SITE_EARTHWORK_OPACITY} from './stable-materials';
+import {cloneBlenderModel, hideProceduralSurface} from './blender-models';
+import {PIT_BENCH_REALISM,PIT_MAX_VERTICES,PIT_SUBDIVISIONS_LEGACY,PIT_SUBDIVISIONS_REALISM,buildSmoothedDistanceField,shadeBench} from './pit-bench-realism';
 
 /** Illustrative industrial campus: 400 × 280 local units, scaled to CONCEPT. */
 export function buildConcentrator(options: {deferPlantDetail?: boolean; processCutaway?: boolean} = {}) {
@@ -15,6 +17,8 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   // Separate the light, ribbed wall sheets from the darker standing-seam
   // roof panels. One all-over cladding tone made the process halls read as
   // solid toy boxes from the executive overview camera.
+  // Unlit yard paint would bloom into a glowing rim in the Cinema blueprint; let that view dim it.
+  materials.serviceRoad.userData.blueprintDim=true;materials.roadMarking.userData.blueprintDim=true;materials.concrete.userData.blueprintDim=true;
   const cladding=new THREE.MeshStandardMaterial({color:0x74817b,roughness:.9,metalness:.02});
   cladding.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRoofPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRoofPoint=transformed;');
@@ -32,6 +36,8 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   function mesh(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,name=''){const a=new THREE.Mesh(g,m);a.position.set(x,y,z);a.name=name;a.castShadow=true;a.receiveShadow=true;root.add(a);return a;}
   const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:THREE.Material=materials.steel,name='')=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,name);
   const cylinder=(r:number,h:number,x:number,y:number,z:number,m:THREE.Material=materials.steel)=>mesh(new THREE.CylinderGeometry(r,r,h,24),m,x,y,z);
+  // Blender-modelled equipment, when loaded; callers keep the primitive fallback otherwise.
+  const placeModel=(id:Parameters<typeof cloneBlenderModel>[0],x:number,y:number,z:number,scale=1,rotationY=0)=>{const model=cloneBlenderModel(id);if(!model)return null;model.position.set(x,y,z);model.scale.setScalar(scale);model.rotation.y=rotationY;root.add(model);return model;};
   // Naturalistic, elongated stockpile geometry replaces the pointed primitive
   // cones. The broad, slightly irregular crest and rounded ends read as
   // conceptual material storage without implying surveyed volume or capacity.
@@ -239,7 +245,9 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   const millRibs=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,23,.55),materials.roof,12);
   const ribTransform=new THREE.Matrix4();
   for(let i=0;i<12;i++){const angle=i*Math.PI/6;ribTransform.makeTranslation(Math.cos(angle)*8.1,0,Math.sin(angle)*8.1);millRibs.setMatrixAt(i,ribTransform);}
-  millRibs.name='Mill shell stiffeners';millRibs.castShadow=true;mill.add(millRibs);
+  millRibs.name='Mill shell stiffeners';millRibs.castShadow=true;
+  const millModel=cloneBlenderModel('ball_mill');
+  if(millModel){hideProceduralSurface(mill);millModel.name='Milling process drum · Blender model';mill.add(millModel);}else mill.add(millRibs);
   // Open-top flotation vessels replace solid box placeholders with visible
   // liquor surfaces, tapered underflow hoppers, support legs and a continuous
   // drive train. This is an illustrative industrial form; the lab report does
@@ -284,10 +292,12 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   for(let x=0;x<80;x+=6)box(0.5,4,0.5,x,17,2,materials.copper);
   box(80,0.4,0.4,38,19,2,materials.copper);
   shed('Flotation',40,-36,88,60,24,'flotation');
+  if(!placeModel('thickener',103,0,-31)){
   cylinder(17,9,103,6,-31);cylinder(16,0.4,103,10.7,-31,materials.water);
   box(34,1,2,103,12,-31,materials.copper); // thickener bridge
+  }
   shed('Dewatering / product handling',83,44,75,45,25,'dewatering');
-  for(let i=0;i<9;i++)box(1,7,12,58+i*2.4,6,44,materials.steel,'Filter plates');
+  if(!placeModel('filter_press',68,0,44))for(let i=0;i<9;i++)box(1,7,12,58+i*2.4,6,44,materials.steel,'Filter plates');
   for(let i=0;i<5;i++)box(7,6,7,92+i*8,5,51,materials.concrete,'Packaged product');
   shed('Workshop',-37,57,48,28,16);
   for(let i=0;i<3;i++)cylinder(7,15,-5+i*17,9,58,materials.water);
@@ -327,8 +337,10 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
     cylinder(1,8,5+i*17,16,-103,materials.copper);
   }
   box(88,1,4,39,15,-88,materials.steel,'Flotation maintenance walkway');
+  if(!placeModel('thickener',164,0,-84,23/17,Math.PI/3)){
   cylinder(23,11,164,7,-84);cylinder(22,.4,164,12.7,-84,materials.water);
   box(46,1.2,3,164,14,-84,materials.copper,'Reclaim thickener bridge');
+  }
   for(let i=0;i<4;i++)box(8,5,18,144+i*12,4,47,materials.roof,'Product shipping container');
   // Steel galleries and service racks share the existing process alignments.
   const galvanised=new THREE.MeshStandardMaterial({color:0x97a5a8,roughness:.7,metalness:.32});
@@ -387,10 +399,15 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   root.userData.flow=flow;
   root.userData.labels=[['ROM / feed',-106,32,20],['Crushing & milling',-50,37,-20],['Flotation',40,30,-24],['Dewatering & product',95,35,45]];
   // Supporting facilities occupy the southern service yard, clear of the process.
-  shed('Administration and laboratory',-20,194,75,44,18);
-  shed('Heavy vehicle workshop and spares',-155,194,115,58,24);
-  for(const x of [-192,-155,-118])box(25,18,.4,x,9,223.3,materials.roof,'Workshop roller shutter bay');
-  for(let i=0;i<6;i++)box(9,5,.4,-51+i*12,12,216.3,materials.water,'Administration glazing');
+  // Service buildings sit outside the roof-cutaway stages, so Blender models replace them whole.
+  if(!placeModel('admin_lab_building',-20,0,194)){
+    shed('Administration and laboratory',-20,194,75,44,18);
+    for(let i=0;i<6;i++)box(9,5,.4,-51+i*12,12,216.3,materials.water,'Administration glazing');
+  }
+  if(!placeModel('heavy_vehicle_workshop',-155,0,194)){
+    shed('Heavy vehicle workshop and spares',-155,194,115,58,24);
+    for(const x of [-192,-155,-118])box(25,18,.4,x,9,223.3,materials.roof,'Workshop roller shutter bay');
+  }
   for(const x of [50,100,150])box(23,21,.4,x,10.5,130.3,materials.steel,'Product warehouse loading door');
   for(let i=0;i<5;i++)box(4,.2,32,-190+i*15,1.5,194,materials.concrete,'Workshop service bay markings');
   // The conceptual water yard has a sloping earth bund, a crest and exposed
@@ -728,9 +745,14 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
   const positions:number[]=[],colors:number[]=[],indices:number[]=[];
   // Open-pit read: pale working treads, darker batter faces, a bright crest line where each face meets the tread above,
   // a shadowed toe, and darkening with depth. Colour only: the registered RF1 elevations are untouched.
-  const tread=new THREE.Color(0xc4aa84),batter=new THREE.Color(0x6c5440),crestTone=new THREE.Color(0xe3d2b0),toeTone=new THREE.Color(0x45362a),shade=new THREE.Color();
+  const tread=new THREE.Color(0x9a8262),batter=new THREE.Color(0x5c4838),crestTone=new THREE.Color(0xb59d78),toeTone=new THREE.Color(0x3a2e24),shade=new THREE.Color();
   const PIT_AO_DEPTH_M=70;
-  const subdivisions=4;
+  // Realism needs finer vertices, but cap the mesh so the GPU is never overloaded (context loss).
+  let activeCells=0;
+  for(let i=0;i<surface.width;i++)for(let j=0;j<surface.height;j++)if(surface.mask[i]?.[j]&&Number.isFinite(surface.pitElevation[i]?.[j]))activeCells++;
+  const subdivisions=PIT_BENCH_REALISM
+    ?Math.max(PIT_SUBDIVISIONS_LEGACY,Math.min(PIT_SUBDIVISIONS_REALISM,Math.floor(Math.sqrt(PIT_MAX_VERTICES/Math.max(1,activeCells)))))
+    :PIT_SUBDIVISIONS_LEGACY;
   const vertices=new Map<number,number>();
   const active=(i:number,j:number)=>Boolean(surface.mask[i]?.[j])&&Number.isFinite(surface.pitElevation[i]?.[j]);
   const design=surface.benchDesign;
@@ -768,6 +790,8 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     return Math.sqrt(nearest);
   };
 
+  // Realism: blur the 25 m raster staircase out of the crest-distance field (visual interpretation only).
+  const smoothDistance=PIT_BENCH_REALISM&&crestEdges.length?buildSmoothedDistanceField(surface.width,surface.height,distanceToCrest):distanceToCrest;
   // Sample the surveyed crest along strike to avoid transferring each
   // hillside bump to every tread. Keep the actual terrain at the outer edge.
   const crestProfile=crestRows.map((_,j)=>{
@@ -781,7 +805,7 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     const u=ix/subdivisions-.5,v=iz/subdivisions-.5;
     const x=surface.x0+u*surface.dx,z=surface.z0+v*surface.dz;
     const ground=height(x,z);
-    const distance=distanceToCrest(u,v);
+    const distance=smoothDistance(u,v);
     const row=THREE.MathUtils.clamp(v,0,surface.height-1);
     const j=Math.floor(row);
     const crest=THREE.MathUtils.lerp(crestProfile[j]??ground,crestProfile[j+1]??ground,row-j);
@@ -800,6 +824,7 @@ export function buildPitSurfaceFromRaster(surface:SourcePitSurface,height:(x:num
     const rock=1+Math.sin(x*.19+z*.07)*Math.sin(z*.23-x*.05)*.05*wall;
     const depthDarkening=1-Math.min(1,Math.max(0,ground-y)/PIT_AO_DEPTH_M)*.38;
     shade.multiplyScalar(rock*depthDarkening);
+    if(PIT_BENCH_REALISM)shadeBench({x,z,y,face,treadRun:Math.max(0,within-faceRun),benchPitch,faceRun,depthBelowGround:ground-y,maxDepth:depthLimit||PIT_AO_DEPTH_M},shade);
     const index=positions.length/3;
     positions.push(x,y,z);
     colors.push(shade.r,shade.g,shade.b);

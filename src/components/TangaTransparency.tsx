@@ -12,7 +12,7 @@ export default function TangaTransparency({layers, onOpacity, variant}: {
   onOpacity: (id: DeckLayerId, opacity: number) => void;
   variant: 'cinema' | 'inspect';
 }) {
-  const [open, setOpen] = useState(variant === 'inspect');
+  const [open, setOpen] = useState(false);
   return <div className={`tanga-cinema__transparency tanga-transparency tanga-transparency--${variant}`} data-open={open}>
     <button
       type="button"

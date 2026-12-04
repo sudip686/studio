@@ -104,3 +104,4 @@ next-env.d.ts
 
 /tmp/
 /scripts/dev/
+tmp-review/

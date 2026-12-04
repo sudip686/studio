@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {inside, contained, overlaps, rectangle, type Point2, type CandidatePit} from './site-planning';
+import {cloneBlenderModel} from './blender-models';
 
 /** Terrain-screened display corridor only; not an approved road alignment. */
 export async function planHaulRoute(start:Point2,end:Point2,boundary:Point2[],pits:CandidatePit[],height:(x:number,z:number)=>number,audit?:(reason:string)=>void,cancelled:()=>boolean=()=>false) {
@@ -69,6 +70,8 @@ export function buildHaulRoad(points:THREE.Vector3[]) {
 }
 
 export function buildHaulTruck() {
+  const modelled=cloneBlenderModel('haul_truck');
+  if(modelled){modelled.name='Illustrative haul truck';modelled.userData.displayOnly=true;modelled.userData.components=['Blender haul truck'];return modelled;}
   const truck=new THREE.Group();truck.name='Illustrative haul truck';
   truck.userData.displayOnly=true;
   const body=new THREE.MeshStandardMaterial({color:0xc8873c,roughness:.88,metalness:0});
