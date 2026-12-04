@@ -18,7 +18,9 @@ const NEAR_Z = 22;
 const LABEL_STAGGER_PX = 46;
 
 /** Peer field as a skyline: one monolith per deposit, height = reported contained graphite. */
-export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
+type SkylineRow = ReturnType<typeof graphitePeerRows>[number];
+
+export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: boolean; /** Cinema: a label was clicked. */ onSelect?: (row: SkylineRow) => void}) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const labelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const focusRef = useRef(focusTanga);
@@ -140,9 +142,12 @@ export default function TangaPeerSkyline({focusTanga}: {focusTanga: boolean}) {
     };
   }, [rows]);
 
-  return <div ref={hostRef} className="tanga-skyline" role="img" aria-label="Peer field skyline: ten reported graphite projects and Tanga, each monolith as tall as its reported contained graphite">
+  return <div ref={hostRef} className="tanga-skyline" role={onSelect ? 'group' : 'img'} aria-label="Peer field skyline: ten reported graphite projects and Tanga, each monolith as tall as its reported contained graphite">
     <p className="tanga-skyline__basis">Reported contained graphite, Mt · selected benchmark set · height to scale</p>
-    {rows.map((project, index) => <div key={project.project} ref={element => { labelRefs.current[index] = element; }} className="tanga-skyline__label" data-tanga={project.isTanga ? 'true' : undefined}>
+    {rows.map((project, index) => <div key={project.project} ref={element => { labelRefs.current[index] = element; }} className="tanga-skyline__label" data-tanga={project.isTanga ? 'true' : undefined}
+      role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={onSelect ? `${project.project}, ${project.containedGraphiteMt} Mt. Open in Inspect` : undefined}
+      onClick={onSelect ? () => onSelect(project) : undefined}
+      onKeyDown={onSelect ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); onSelect(project); } } : undefined}>
       <span title={project.project}>{project.project}</span>
       <strong>{project.containedGraphiteMt.toLocaleString(undefined, {maximumFractionDigits: 2})} Mt</strong>
     </div>)}

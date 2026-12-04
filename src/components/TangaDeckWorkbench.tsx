@@ -5380,6 +5380,9 @@ export default function TangaDeckWorkbench() {
     setIsAutoplay(false);
     setIsExecutiveTour(false);
     setIsInspectMode(true);
+    // Chapter 06 rock-unit hotspots land in Inspect with that unit isolated on the map.
+    const unit = activeMode === 'subsurface' && id?.startsWith('unit-') ? MAPPED_SURFACE_UNITS.find(entry => entry.label === id.slice(5)) : undefined;
+    if (unit) setSelectedGeologyUnit({title: unit.label, rows: ['Digitized project-map polygon.', 'Approximate printed-grid registration; not a surveyed contact.'], tone: unit.color});
     const shotId = id ? CINEMA_HOTSPOT_SHOTS[activeMode]?.[id] : undefined;
     const index = shotId ? STORY_SHOTS[activeMode].findIndex(shot => shot.id === shotId) : -1;
     if (index >= 0) applyStoryShot(activeMode, index);
@@ -6077,7 +6080,7 @@ export default function TangaDeckWorkbench() {
     >
       {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
-      {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted}/>}
+      {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted} onSelect={row => { setIsAutoplay(false); setIsExecutiveTour(false); setIsInspectMode(true); if (!row.isTanga) selectPeerProject(row); }}/>}
       {isCinemaMode && <TangaCinemaLayer mode={activeMode} shot={activeShot?.id} step={activeStoryIndex} total={STORY_STEPS.length} onInspect={toggleInspectMode} layers={threeVisible ? layerSettings : undefined} onLayerOpacity={setLayerOpacity} onBookend={activeMode === 'comparison' && isLastStory ? () => setIsBookendOpen(true) : undefined} heroNote={activeMode === 'accessibility' && routeTarget === 'port' ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}` : undefined} chapter={STORY_STEPS[activeStoryIndex]} onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined} next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}/>}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>

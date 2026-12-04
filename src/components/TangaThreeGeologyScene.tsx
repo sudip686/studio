@@ -5875,6 +5875,63 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     document.addEventListener('visibilitychange',onVisibilityChange);
     const cameraPath = new THREE.CatmullRomCurve3([cameraShot.from, cameraShot.mid, cameraShot.to], false, 'catmullrom', 0.32);
     const targetPath = new THREE.CatmullRomCurve3([DEFAULT_CAMERA_TARGET.clone(), cameraShot.targetMid, cameraShot.target], false, 'catmullrom', 0.32);
+    // Cinema chapter 06 hotspots: the largest mapped rock units, each anchored at a point inside the unit.
+    // Units are georeferenced raster masks on one shared draped grid, so the anchor comes from the mask:
+    // the opaque pixel nearest the opaque-pixel mean, mapped through UV to the nearest grid vertex.
+    const CINEMA_GEOLOGY_UNIT_LIMIT = 4;
+    const CINEMA_MASK_SAMPLE_PX = 160;
+    let cinemaGeologyAnchors: ThreeCallout[] | null = null;
+    const maskAnchor = (mesh: THREE.Mesh) => {
+      const image = (mesh.material as THREE.MeshBasicMaterial).map?.image as CanvasImageSource & {width?: number; height?: number} | undefined;
+      if (!image?.width || !image.height) return null;
+      const w = CINEMA_MASK_SAMPLE_PX, h = Math.max(1, Math.round(CINEMA_MASK_SAMPLE_PX * image.height / image.width));
+      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+      const context = canvas.getContext('2d', {willReadFrequently: true});
+      if (!context) return null;
+      context.drawImage(image, 0, 0, w, h);
+      let data: Uint8ClampedArray;
+      try { data = context.getImageData(0, 0, w, h).data; } catch { return null; }
+      let sumX = 0, sumY = 0, area = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 60) { sumX += x; sumY += y; area++; }
+      if (!area) return null;
+      const meanX = sumX / area, meanY = sumY / area;
+      let bestX = 0, bestY = 0, bestDistance = Infinity;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] <= 60) continue;
+        const distance = (x - meanX) ** 2 + (y - meanY) ** 2;
+        if (distance < bestDistance) { bestDistance = distance; bestX = x; bestY = y; }
+      }
+      const u = (bestX + .5) / w, v = 1 - (bestY + .5) / h;
+      const uvs = mesh.geometry.getAttribute('uv'), positions = mesh.geometry.getAttribute('position');
+      if (!uvs || !positions) return null;
+      let vertex = 0, vertexDistance = Infinity;
+      for (let i = 0; i < uvs.count; i++) {
+        const distance = (uvs.getX(i) - u) ** 2 + (uvs.getY(i) - v) ** 2;
+        if (distance < vertexDistance) { vertexDistance = distance; vertex = i; }
+      }
+      return {area, point: mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(positions, vertex))};
+    };
+    const cinemaGeologyHotspots = (): ThreeCallout[] => {
+      if (cinemaGeologyAnchors) return cinemaGeologyAnchors;
+      if (!geologySurface || !geologySurface.children.length) return [];
+      stage.updateMatrixWorld(true);
+      const units: Array<{unit: string; area: number; point: THREE.Vector3}> = [];
+      for (const object of geologySurface.children) {
+        if (!(object instanceof THREE.Mesh) || !object.userData.geologyRasterLayer) continue;
+        const unit = String(object.userData.geologicUnit ?? '');
+        if (!unit || unit === 'Soil cover') continue;
+        const anchor = maskAnchor(object);
+        if (!anchor) return []; // mask still loading; retry on a later projection
+        units.push({unit, ...anchor});
+      }
+      if (!units.length) return [];
+      cinemaGeologyAnchors = units.sort((x, y) => y.area - x.area).slice(0, CINEMA_GEOLOGY_UNIT_LIMIT).map(({unit, point}) => {
+        const tone = MAPPED_SURFACE_UNITS.find(entry => entry.label === unit)?.color ?? '#d8d8e1';
+        return {id: `unit-${unit}`, label: unit, detail: 'Mapped surface unit · approximate map registration', x: 50, y: 50, tone,
+          anchor: threeOwnerLocalAnchor(stage.worldToLocal(point)), side: 'right' as const, kind: 'story' as const, occlusion: 'scene' as const} as ThreeCallout;
+      });
+      return cinemaGeologyAnchors;
+    };
     const projectCallouts = () => {
       if (!hostRef.current || cancelled) return;
       const width = hostRef.current.clientWidth;
@@ -5884,7 +5941,10 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       stage.updateMatrixWorld(true);
 
       const density = labelDensityRef.current;
-      if (density === 'off' || geologyPlan || geologyOblique || (mode==='mine_planning'&&!layerSettingsRef.current.context.visible)) {
+      // Cinema, chapter 06: the draped geology map gets rock-unit hotspots instead of the (hidden) 3D labels.
+      const cinemaGeologyUnits = cinematicRef.current && mode === 'subsurface' && (geologyPlan || geologyOblique) ? cinemaGeologyHotspots() : [];
+      const projectionSource = cinemaGeologyUnits.length ? cinemaGeologyUnits : calloutsForProjection;
+      if (density === 'off' || (!cinemaGeologyUnits.length && (geologyPlan || geologyOblique)) || (mode==='mine_planning'&&!layerSettingsRef.current.context.visible)) {
         setProjectedFrame({width, height, items: []});
         return;
       }
@@ -5898,7 +5958,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       const interceptBudget = INTERCEPT_LABEL_BUDGET[density] ?? 0;
       let interceptsTaken = 0;
       let keyLabelsTaken = 0;
-      const visible = calloutsForProjection.filter((callout) => {
+      const visible = projectionSource.filter((callout) => {
         if (mode === 'resource' && callout.id === 'grade') {
           const blocks = layerSettingsRef.current.blocks;
           if (resourceTargetGrade === undefined || resourceCutoffRef.current > resourceTargetGrade || !blocks.visible || blocks.opacity <= .01) return false;
