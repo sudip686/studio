@@ -408,3 +408,38 @@
 .tanga-deck.tanga-deck--cinema .tanga-three__callout:is(:hover, :focus-visible) > strong { display: block; }
 .tanga-skyline__label[role="button"] { cursor: pointer; pointer-events: auto; border-radius: 3px; transition: background .2s ease, box-shadow .2s ease; }
 .tanga-skyline__label[role="button"]:is(:hover, :focus-visible) { outline: none; background: rgba(7,9,11,.82); box-shadow: 0 0 0 1px var(--tanga-orange, #D96A2A); }
+
+/* ── Cinema beautification pass ── */
+/* The title sat at z 10 (a later rule wins over the base z 30), beneath the deck's edge vignette (z 20),
+   which greyed the left half of every title. Lift it above the vignette. */
+.tanga-deck.tanga-deck--cinema > .tanga-deck__title { z-index: 31 !important; }
+
+/* Map hover tooltips are Inspect furniture; Cinema hotspots carry the same facts. */
+.tanga-deck.tanga-deck--cinema .deck-tooltip { display: none !important; }
+
+/* Scrubber lives inside the bottom letterbox bar: ticks only, act labels on hover. */
+.tanga-deck--cinema > .tanga-scrubber { bottom: calc((4.6vh - 6px) / 2); gap: 18px; }
+.tanga-deck--cinema .tanga-scrubber__act { position: relative; }
+.tanga-deck--cinema .tanga-scrubber__act-label { position: absolute; bottom: calc(100% + 8px); left: 0; white-space: nowrap; opacity: 0; transform: translateY(4px); transition: opacity .25s ease, transform .25s ease; pointer-events: none; }
+.tanga-deck--cinema .tanga-scrubber:is(:hover, :focus-within) .tanga-scrubber__act-label { opacity: .7; transform: none; }
+
+/* Top-right tools: quiet mono text buttons that match the chapter chip, not boxed outlines. */
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools { gap: 2px; align-items: center; }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect {
+  padding: 6px 10px; border: 0; border-radius: 2px; background: none;
+  font: 400 11px var(--font-mono); letter-spacing: .16em; color: rgba(230,225,216,.62);
+  text-shadow: 0 1px 10px rgba(0,0,0,.75); transition: color .2s ease, background .2s ease;
+}
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect + .tanga-cinema__inspect,
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-transparency + .tanga-cinema__inspect { box-shadow: -1px 0 0 rgba(230,225,216,.18); }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect:is(:hover, :focus-visible) { color: #fff; background: rgba(7,9,11,.45); outline: none; }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect[aria-pressed='true'] { color: var(--tanga-orange, #D96A2A); }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect kbd { opacity: .45; }
+
+/* Hero captions: balanced lines, no mid-word breaks at hyphens. */
+.tanga-cinema__hero .tanga-cinema__caption { max-width: 380px; text-wrap: balance; overflow-wrap: normal; hyphens: none; }
+/* Keep the quiet tools legible over bright map imagery. */
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools { padding: 2px; border-radius: 3px; background: rgba(7,9,11,.42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect { color: rgba(230,225,216,.82); }
+/* Skyline peer names read as clearly as their values. */
+.tanga-skyline__label span { opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
