@@ -470,3 +470,6 @@
 .tanga-deck.tanga-deck--cinema .tanga-cinema__tools .tanga-cinema__inspect { color: rgba(230,225,216,.82); }
 /* Skyline peer names read as clearly as their values. */
 .tanga-skyline__label span { opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+/* Every peer label gets the same dark halo as Tanga's, so names and tonnages read cleanly over the floor grid. */
+.tanga-skyline__label :is(span, strong) { text-shadow: 0 0 10px rgba(7,9,11,.95), 0 0 3px rgba(7,9,11,.95), 0 1px 2px rgba(7,9,11,.9); }
+.tanga-skyline__label:not([data-tanga='true']) span { opacity: .9; }
