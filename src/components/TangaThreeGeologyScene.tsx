@@ -301,7 +301,7 @@ type SceneLoadState = 'idle' | 'loading' | 'ready' | 'degraded' | 'error';
 type AssetQuality = 'preview' | 'standard' | 'high';
 type ThreeCameraCommand = {
   id: number;
-  action: 'geologyPlan' | 'geologyTilt' | 'geologyDepth' | 'resetView' | 'terrainProfile' | 'developmentOverview' | 'sitePlan' | 'siteOblique' | 'feedPoint' | 'siteServices' | 'tailingsView' | 'wasteView' | 'campusView' | 'plantDetail' | 'northPit' | 'southPit' | 'revealPitBlocks' | 'zoomIn' | 'zoomOut' | 'tiltUp' | 'projectAngle' | 'revealSection' | 'restoreSection' | 'bottomView' | 'rotateDegrees' | 'orbit360' | 'orbitVertical360';
+  action: 'geologyPlan' | 'geologyTilt' | 'geologyDepth' | 'resetView' | 'terrainProfile' | 'developmentOverview' | 'sitePlan' | 'siteOblique' | 'feedPoint' | 'opsOverview' | 'siteServices' | 'tailingsView' | 'wasteView' | 'campusView' | 'plantDetail' | 'northPit' | 'southPit' | 'revealPitBlocks' | 'zoomIn' | 'zoomOut' | 'tiltUp' | 'projectAngle' | 'revealSection' | 'restoreSection' | 'bottomView' | 'rotateDegrees' | 'orbit360' | 'orbitVertical360';
   degrees?: 90 | 180 | 360;
   stage?: string;
   roofOpen?: boolean;
@@ -2858,6 +2858,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     let plantRoofMeshes: THREE.Mesh[] = [];
     let developmentInfrastructure: THREE.Group | null = null;
     let opsReplay: OpsReplay | null = null;
+    // Set when the ops shot opened before the haul corridors existed; reframe once they do.
+    let opsFramePending = false;
     let siteCampus:THREE.Group|null=null;
     let campusFacilities:CampusFacility[]=[];
     let mineCampusReady=false;
@@ -3241,7 +3243,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
 
     const consumeCameraCommand = (command: ThreeCameraCommand) => {
       if (['geologyPlan','geologyTilt','geologyDepth'].includes(command.action) && mode === 'subsurface' && !geologyModelReady) return;
-      if(mode==='mine_planning'&&!mineCampusReady&&['tailingsView','wasteView','campusView','plantDetail','siteServices','feedPoint','developmentOverview','sitePlan','siteOblique','northPit','southPit','revealPitBlocks'].includes(command.action))return;
+      if(mode==='mine_planning'&&!mineCampusReady&&['tailingsView','wasteView','campusView','plantDetail','siteServices','feedPoint','opsOverview','developmentOverview','sitePlan','siteOblique','northPit','southPit','revealPitBlocks'].includes(command.action))return;
       // Local inspection buttons use independent IDs; don't let them suppress
       // subsequent commands from the shared presentation toolbar.
       if(command===cameraCommandRef.current){
@@ -3537,6 +3539,28 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         scheduleCameraTween(centre.clone().add(new THREE.Vector3(250,210,280)),centre,2.8,42,true);
         calloutsForProjection=siteOverviewCallouts.filter(item=>item.id==='development-feed').map(item=>({...item,occlusion:'xray' as const}));
         setStatus('Uphill feed station · conceptual route into processing');return;
+      }
+      if(command.action==='opsOverview'){
+        leaveMinePlanView();
+        facilityFocused=true;
+        setStoryPlaying(false);setMiningBeat(3);
+        // Frame both haul corridors (pit → feed, pit → landform) so the whole truck loop is on screen.
+        const bounds=new THREE.Box3();
+        const routes=opsReplay?.routeBounds();
+        if(routes&&!routes.isEmpty())for(const corner of [routes.min,routes.max])bounds.expandByPoint(stage.localToWorld(corner.clone()));
+        else if(feedAnchor)bounds.expandByPoint(stage.localToWorld(feedAnchor.clone()));
+        opsFramePending=!routes||routes.isEmpty();
+        if(bounds.isEmpty()){setStatus('Haul replay loading');return;}
+        const centre=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+        const span=Math.max(size.x,size.z,420);
+        const direction=new THREE.Vector3(250,230,280).normalize();
+        const distance=span*1.55*Math.max(1,.75/camera.aspect);
+        // Nudge the target right so the circuit sits left of the operations panel.
+        const right=new THREE.Vector3().crossVectors(direction.clone().negate(),new THREE.Vector3(0,1,0)).normalize();
+        const target=centre.clone().addScaledVector(right,span*.24).add(new THREE.Vector3(0,-span*.08,0));
+        scheduleCameraTween(target.clone().addScaledVector(direction,distance),target,2.6,42,true);
+        calloutsForProjection=siteOverviewCallouts.filter(item=>item.id==='development-feed'||item.id.startsWith('pit-')||item.id==='facility-waste').map(item=>({...item,occlusion:'xray' as const}));
+        setStatus('Haul circuit · pits, feed point and waste landform');return;
       }
       if(command.action==='tailingsView'||command.action==='wasteView'||command.action==='campusView'){
         const selected=campusFacilities.filter(f=>command.action==='wasteView'?f.id==='waste':command.action==='tailingsView'?f.id==='tailings':f.id!=='waste');
@@ -5570,6 +5594,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
                   opsReplay=replay;
                   const shared=opsBridgeRef.current;
                   if(shared){shared.routeLengthM={...replay.routeLengthM};shared.routesReady=true;}
+                  if(opsFramePending&&shared?.active)consumeCameraCommand({id:Date.now(),action:'opsOverview'});
                   host.dataset.opsReplay=`ready · ore ${Math.round(replay.routeLengthM.oreHaul??0)} m · waste ${Math.round(replay.routeLengthM.wasteHaul??0)} m · illustrative corridors`;
                 }catch(error){host.dataset.opsReplay=`unavailable: ${error instanceof Error?error.message:String(error)}`;}
               })();
@@ -5663,7 +5688,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       if(mode==='mine_planning'){
         mineCampusReady=true;
         const pending=cameraCommandRef.current;
-        if(pending&&!recoveryView&&['tailingsView','wasteView','campusView','plantDetail','siteServices','feedPoint','developmentOverview','sitePlan','siteOblique','northPit','southPit','revealPitBlocks'].includes(pending.action))consumeCameraCommand(pending);
+        if(pending&&!recoveryView&&['tailingsView','wasteView','campusView','plantDetail','siteServices','feedPoint','opsOverview','developmentOverview','sitePlan','siteOblique','northPit','southPit','revealPitBlocks'].includes(pending.action))consumeCameraCommand(pending);
         else if (!pending && !recoveryView && !userTookControl) consumeCameraCommand({id: -1, action: 'siteOblique'});
         if(recoveryView){
           const {pitBlockFocus, miningBeat: recoveredBeat} = recoveryView;
