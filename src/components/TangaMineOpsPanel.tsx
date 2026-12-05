@@ -52,6 +52,7 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
   const [showAssumptions, setShowAssumptions] = useState(false);
   const [routesReady, setRoutesReady] = useState(bridge.routesReady);
   const nextId = useRef(1);
+  const answerRef = useRef<HTMLElement>(null);
 
 
   const say = useCallback((role: Message['role'], text: string, tool?: string) => {
@@ -148,6 +149,16 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
   const waste = result?.shovels.find(s => s.id === 'shovelWaste');
   const shovelUse = ore && waste ? (ore.utilisation + waste.utilisation) / 2 : 0;
   // Only the newest exchange is shown, so answers never push the controls out of view.
+  // Keep the newest answer in view inside the panel's own scroll area.
+  // The pinned dock covers the bottom of the scroll area, so align the answer to the top instead.
+  useEffect(() => {
+    const answer = answerRef.current;
+    if (!answer) return;
+    const body = answer.closest<HTMLElement>('.ops-body');
+    const scroller = body && body.scrollHeight > body.clientHeight + 1 ? body : answer.closest<HTMLElement>('.ops-panel');
+    if (!scroller) return;
+    scroller.scrollTop += answer.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+  }, [messages]);
   const latest = useMemo(() => {
     const index = messages.findLastIndex(m => m.role === 'assistant');
     if (index < 0) return null;
@@ -186,7 +197,7 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
         <span className="ops-eyebrow">Concept · 24 h replay</span>
         <h2>Run a day at the pits</h2>
         <p className="ops-why"><strong>Why it matters</strong> Load-and-haul is typically one of an open pit&apos;s largest operating costs. Too few trucks idle the shovels; too many just queue.</p>
-        <p className="ops-flow" aria-label="What each truck does"><b>Load</b> at a pit shovel → <b>haul</b> ore to the feed, waste to the landform → <b>tip</b> and return</p>
+        <p className="ops-flow" aria-label="How rock moves"><b>Load</b> in the pit → <b>truck</b> ore to the feed point (waste to the landform) → <b>conveyor</b> carries ore to the processing plant</p>
       </header>
 
       <div className="ops-body">
@@ -210,6 +221,12 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
         <div className="ops-curve__axis"><span>{SWEEP_MIN} trucks</span><span className="ops-curve__sweet">Sweet spot ≈ {sweet} trucks · {kt(insight.peak.totalT)}/day</span><span>{sweep[sweep.length - 1].trucks}</span></div>
       </section>}
 
+      {latest && <section ref={answerRef} className="ops-answer" aria-label="Latest answer" aria-live="polite">
+        {latest.question && <span className="ops-q">{latest.question}</span>}
+        {latest.answer.tool && <span className="ops-tool">{latest.answer.tool}</span>}
+        <p>{latest.answer.text}</p>
+      </section>}
+
       <section className="ops-controls" aria-label="Scenario">
         <div className="ops-stepper">
           <span className="ops-label">Trucks (assumed)</span>
@@ -229,8 +246,8 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
       </section>
 
       <section className="ops-kpis" aria-label="Results for the whole day">
-        <div><span className="ops-label">Rock moved</span><strong>{result ? kt(result.totalT) : '–'}</strong><small>per 24 h</small></div>
-        <div><span className="ops-label">Shovels busy</span><strong>{result ? pct(shovelUse) : '–'}</strong><small>of the day</small></div>
+        <div><span className="ops-label">Ore to plant</span><strong>{result ? kt(result.oreT) : '–'}</strong><small>per 24 h</small></div>
+        <div><span className="ops-label">Waste moved</span><strong>{result ? kt(result.wasteT) : '–'}</strong><small>to the landform</small></div>
         <div><span className="ops-label">Waiting</span><strong>{result ? pct(result.queueShare) : '–'}</strong><small>of truck time</small></div>
       </section>
 
@@ -259,6 +276,7 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
       <section className="ops-legend" aria-label="Road colour key">
         <span className="ops-label">Road colour = waiting</span>
         <span><i className="low" />Low</span><span><i className="mid" />Medium</span><span><i className="high" />High</span>
+        <span><i className="belt" />Conveyor to plant</span>
       </section>
 
 
@@ -276,11 +294,6 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
             <input type="range" aria-label="Replay time" min={0} max={86400} step={60} value={clockSec} onChange={e => scrub(Number(e.target.value))} />
           </div>
         </div>
-        {latest && <section className="ops-answer" aria-label="Latest answer" aria-live="polite">
-          {latest.question && <span className="ops-q">{latest.question}</span>}
-          {latest.answer.tool && <span className="ops-tool">{latest.answer.tool}</span>}
-          <p>{latest.answer.text}</p>
-        </section>}
         <div className="ops-chips">
           <button type="button" onClick={() => apply({...fleet, trucks: Math.min(30, fleet.trucks + 3)}, undefined, 'Add 3 trucks.')}>+3 trucks</button>
           <button type="button" onClick={compare} title={`Compare ${fleets.join(', ')} trucks`}>Compare fleets</button>
