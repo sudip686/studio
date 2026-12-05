@@ -298,14 +298,16 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   }
   shed('Dewatering / product handling',83,44,75,45,25,'dewatering');
   if(!placeModel('filter_press',68,0,44))for(let i=0;i<9;i++)box(1,7,12,58+i*2.4,6,44,materials.steel,'Filter plates');
-  for(let i=0;i<5;i++)box(7,6,7,92+i*8,5,51,materials.concrete,'Packaged product');
+  for(let i=0;i<5;i++)if(!placeModel('bulk_bag_stack',92+i*8,.3,51))box(7,6,7,92+i*8,5,51,materials.concrete,'Packaged product');
   shed('Workshop',-37,57,48,28,16);
-  for(let i=0;i<3;i++)cylinder(7,15,-5+i*17,9,58,materials.water);
+  const tankModels=[0,1,2].map(i=>placeModel('process_tank',-5+i*17,0,58));
+  for(let i=0;i<3;i++)if(!tankModels[i])cylinder(7,15,-5+i*17,9,58,materials.water);
   // Secondary detail stays inside the approved pad: access stairs, tank
   // platforms and equipment supports, without suggesting an engineered layout.
   for(let step=0;step<15;step++)box(5,1,1.2,-1,2+step,20-step*1.2,materials.steel,'Flotation access stair');
   for(const x of [-4,2])for(let step=0;step<15;step+=3)box(.35,3,.35,x,4+step,20-step*1.2,materials.copper);
   for(let i=0;i<3;i++){
+    if(tankModels[i])continue;
     const x=-5+i*17;
     cylinder(7.8,1,x,1.8,58,materials.concrete);
     cylinder(7.4,.4,x,16.7,58,materials.steel);
@@ -315,6 +317,7 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   // Electrical kiosk and transformer bank in the clear north-west corner.
   shed('Electrical kiosk',-106,-58,24,16,11);
   for(let i=0;i<3;i++){
+    if(placeModel('transformer',-82+i*9,.3,-58))continue;
     box(5,5,7,-82+i*9,4,-58,materials.steel,'Transformer');
     for(let j=0;j<3;j++)cylinder(.45,2,-83+i*9+j,7.5,-58,materials.copper);
   }
@@ -332,6 +335,7 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   }
   // Second flotation train and reclaim-water thickener.
   for(let i=0;i<5;i++){
+    if(placeModel('flotation_cell',5+i*17,0,-103))continue;
     box(12,10,18,5+i*17,7,-103,materials.steel,'Secondary flotation train');
     box(10,.4,16,5+i*17,12.3,-103,materials.water);
     cylinder(1,8,5+i*17,16,-103,materials.copper);
@@ -341,7 +345,7 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   cylinder(23,11,164,7,-84);cylinder(22,.4,164,12.7,-84,materials.water);
   box(46,1.2,3,164,14,-84,materials.copper,'Reclaim thickener bridge');
   }
-  for(let i=0;i<4;i++)box(8,5,18,144+i*12,4,47,materials.roof,'Product shipping container');
+  for(let i=0;i<4;i++)if(!placeModel('shipping_container',144+i*12,.3,47))box(8,5,18,144+i*12,4,47,materials.roof,'Product shipping container');
   // Steel galleries and service racks share the existing process alignments.
   const galvanised=new THREE.MeshStandardMaterial({color:0x97a5a8,roughness:.7,metalness:.32});
   function member(a:THREE.Vector3,b:THREE.Vector3,radius:number,material:THREE.Material){

@@ -2,11 +2,14 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import './TangaMineOpsPanel.css';
-import {DEFAULT_SIM_CONFIG, DEFAULT_SIM_ROADS, SIM_ASSUMPTIONS, runMineSim, runScenarioTree, type SimConfig, type SimResult} from '@/lib/deck/mine-sim';
+import {DEFAULT_SIM_CONFIG, DEFAULT_SIM_ROADS, REPLAY_SPEEDS, SIM_ASSUMPTIONS, fleetSweep, fleetVerdict, phaseCounts, runMineSim, runScenarioTree, sweetSpot, type FleetVerdict, type SimConfig, type SimResult} from '@/lib/deck/mine-sim';
 import type {OpsBridge} from '@/lib/deck/mine-ops-replay';
 
 type Message = {id: number; role: 'user' | 'assistant'; text: string; tool?: string};
 type Fleet = {trucks: number; capKmh: number | null};
+
+const SWEEP_MIN = 2, SWEEP_MAX = 20;
+const VERDICT_TITLE: Record<FleetVerdict, string> = {under: 'Under-trucked', matched: 'Well matched', over: 'Over-trucked'};
 
 const kt = (t: number) => `${(t / 1000).toFixed(1)} kt`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -23,13 +26,17 @@ function configFor(bridge: OpsBridge, fleet: Fleet): SimConfig {
   return {...DEFAULT_SIM_CONFIG, trucks: fleet.trucks, capKmh: fleet.capKmh, roads};
 }
 
+/** Plain-language result, judged against the same fleet curve the insight card shows. */
 function describe(result: SimResult) {
-  const ore = result.shovels.find(s => s.id === 'shovelOre')!, waste = result.shovels.find(s => s.id === 'shovelWaste')!;
-  const busiest = Math.max(ore.utilisation, waste.utilisation);
-  const limiter = busiest > 0.85
-    ? 'The shovels are the limit: trucks arrive faster than they can be loaded.'
-    : `Shovels are busy ${pct(ore.utilisation)} and ${pct(waste.utilisation)} of the day, so truck return time is the limit.`;
-  return `Moved ${kt(result.totalT)} in ${result.config.hours} h with ${result.config.trucks} trucks. Queuing is ${pct(result.queueShare)} of truck time. ${limiter}`;
+  const fleets = Array.from({length: Math.max(SWEEP_MAX, result.config.trucks) - SWEEP_MIN + 1}, (_, i) => SWEEP_MIN + i);
+  const sweet = sweetSpot(fleetSweep(result.config, fleets));
+  const verdict = fleetVerdict(result.config.trucks, sweet);
+  const judgement = verdict === 'under'
+    ? `That is below the ≈${sweet}-truck sweet spot, so more trucks would still add tonnes.`
+    : verdict === 'over'
+      ? `That is past the ≈${sweet}-truck sweet spot: the shovels are full and extra trucks mostly wait in line.`
+      : `That is close to the ≈${sweet}-truck sweet spot for these roads.`;
+  return `${result.config.trucks} trucks move ${kt(result.totalT)} in ${result.config.hours} h and spend ${pct(result.queueShare)} of their time waiting. ${judgement}`;
 }
 
 export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
@@ -45,6 +52,7 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
   const [showAssumptions, setShowAssumptions] = useState(false);
   const [routesReady, setRoutesReady] = useState(bridge.routesReady);
   const nextId = useRef(1);
+
 
   const say = useCallback((role: Message['role'], text: string, tool?: string) => {
     setMessages(list => [...list.slice(-5), {id: nextId.current++, role, text, tool}]);
@@ -84,8 +92,9 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
   const apply = (next: Fleet, announceText?: string, user?: string) => {
     history.current.push(fleet);
     setFleet(next);
+    // Direct controls (stepper, bars, cap) are explained by the insight card; only actions and questions get a written answer.
     if (user) say('user', user);
-    const res = run(next, true);
+    const res = run(next, Boolean(user));
     if (announceText) say('assistant', announceText);
     return res;
   };
@@ -138,14 +147,68 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
   const ore = result?.shovels.find(s => s.id === 'shovelOre');
   const waste = result?.shovels.find(s => s.id === 'shovelWaste');
   const shovelUse = ore && waste ? (ore.utilisation + waste.utilisation) / 2 : 0;
+  // Only the newest exchange is shown, so answers never push the controls out of view.
+  const latest = useMemo(() => {
+    const index = messages.findLastIndex(m => m.role === 'assistant');
+    if (index < 0) return null;
+    const asked = messages.slice(0, index).findLast(m => m.role === 'user');
+    return {question: asked?.text, answer: messages[index]};
+  }, [messages]);
+  // The whole fleet curve on the current roads and speed cap: the slide's core insight.
+  const sweepTop = Math.max(SWEEP_MAX, fleet.trucks);
+  const capKmh = fleet.capKmh;
+  const sweep = useMemo(() => {
+    const fleets = Array.from({length: sweepTop - SWEEP_MIN + 1}, (_, i) => SWEEP_MIN + i);
+    return fleetSweep(configFor(bridge, {trucks: SWEEP_MIN, capKmh}), fleets);
+    // routesReady re-runs the sweep once the real corridor lengths reach the bridge.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridge, capKmh, sweepTop, routesReady]);
+  const sweet = useMemo(() => sweetSpot(sweep), [sweep]);
+  const insight = useMemo(() => {
+    const at = (n: number) => sweep.find(p => p.trucks === n);
+    const now = at(fleet.trucks), next = at(fleet.trucks + 1), peak = at(sweet);
+    if (!now || !peak) return null;
+    const verdict = fleetVerdict(fleet.trucks, sweet);
+    const gainNext = next ? next.totalT - now.totalT : 0;
+    const text = verdict === 'under'
+      ? `Shovels stand idle ${pct(1 - now.shovelUse)} of the day. One more truck still adds about ${kt(gainNext)} a day.`
+      : verdict === 'over'
+        ? `The shovels are full, so the next truck adds only ${kt(Math.max(0, gainNext))} while trucks wait ${pct(now.queueShare)} of their time.`
+        : `Shovels are kept busy (${pct(now.shovelUse)}) without long truck queues: about the most rock for the fewest trucks.`;
+    return {verdict, text, peak};
+  }, [sweep, sweet, fleet.trucks]);
+  const sweepMax = Math.max(1, ...sweep.map(p => p.totalT));
+  const phases = useMemo(() => result ? phaseCounts(result, clockSec) : {loading: 0, hauling: 0, returning: 0, tipping: 0, waiting: 0}, [result, clockSec]);
 
   return (
     <aside className="ops-panel" aria-label="Mine operations simulation">
       <header className="ops-head">
         <span className="ops-eyebrow">Concept · 24 h replay</span>
         <h2>Run a day at the pits</h2>
-        <p className="ops-badge">Illustrative · assumed fleet and cycle times</p>
+        <p className="ops-why"><strong>Why it matters</strong> Load-and-haul is typically one of an open pit&apos;s largest operating costs. Too few trucks idle the shovels; too many just queue.</p>
+        <p className="ops-flow" aria-label="What each truck does"><b>Load</b> at a pit shovel → <b>haul</b> ore to the feed, waste to the landform → <b>tip</b> and return</p>
       </header>
+
+      <div className="ops-body">
+      {insight && <section className={`ops-insight ops-insight--${insight.verdict}`} aria-label="Fleet sizing insight">
+        <div className="ops-insight__head">
+          <span className="ops-label">Key insight · fleet sizing</span>
+          <strong>{fleet.trucks} trucks · {VERDICT_TITLE[insight.verdict]}</strong>
+        </div>
+        <p>{insight.text}</p>
+        <div className="ops-curve" role="group" aria-label="Rock moved per day by number of trucks. Select a bar to run that fleet.">
+          {sweep.map(p => (
+            <button key={p.trucks} type="button"
+              className={`ops-curve__bar${p.trucks === fleet.trucks ? ' is-current' : ''}${p.trucks > sweet ? ' is-past' : ''}${p.trucks === sweet ? ' is-sweet' : ''}`}
+              style={{height: `${Math.max(6, (p.totalT / sweepMax) * 100)}%`}}
+              aria-label={`${p.trucks} trucks: ${kt(p.totalT)} a day, trucks waiting ${pct(p.queueShare)}`}
+              aria-pressed={p.trucks === fleet.trucks}
+              title={`${p.trucks} trucks · ${kt(p.totalT)}/day · waiting ${pct(p.queueShare)}`}
+              onClick={() => apply({...fleet, trucks: p.trucks})} />
+          ))}
+        </div>
+        <div className="ops-curve__axis"><span>{SWEEP_MIN} trucks</span><span className="ops-curve__sweet">Sweet spot ≈ {sweet} trucks · {kt(insight.peak.totalT)}/day</span><span>{sweep[sweep.length - 1].trucks}</span></div>
+      </section>}
 
       <section className="ops-controls" aria-label="Scenario">
         <div className="ops-stepper">
@@ -165,21 +228,21 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
         </div>
       </section>
 
-      <section className="ops-kpis" aria-label="Results">
-        <div><span className="ops-label">Moved</span><strong>{result ? kt(result.totalT) : '–'}</strong></div>
-        <div><span className="ops-label">Shovel use</span><strong>{result ? pct(shovelUse) : '–'}</strong></div>
-        <div><span className="ops-label">Queuing</span><strong>{result ? pct(result.queueShare) : '–'}</strong></div>
+      <section className="ops-kpis" aria-label="Results for the whole day">
+        <div><span className="ops-label">Rock moved</span><strong>{result ? kt(result.totalT) : '–'}</strong><small>per 24 h</small></div>
+        <div><span className="ops-label">Shovels busy</span><strong>{result ? pct(shovelUse) : '–'}</strong><small>of the day</small></div>
+        <div><span className="ops-label">Waiting</span><strong>{result ? pct(result.queueShare) : '–'}</strong><small>of truck time</small></div>
       </section>
 
-      <footer className="ops-replay">
-        <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause replay' : 'Play replay'}>{playing ? 'Ⅱ' : '▶'}</button>
-        <div className="ops-time">
-          <div><output>{clock(clockSec)}</output><select aria-label="Replay speed" value={speed} onChange={e => changeSpeed(Number(e.target.value))}>
-            <option value={300}>300×</option><option value={600}>600×</option><option value={1800}>1800×</option>
-          </select></div>
-          <input type="range" aria-label="Replay time" min={0} max={86400} step={60} value={clockSec} onChange={e => scrub(Number(e.target.value))} />
-        </div>
-      </footer>
+      <section className="ops-now" aria-label="Fleet right now">
+        <span className="ops-label">On the map at {clock(clockSec)}</span>
+        <ul>
+          <li><i className="ph-loading" />{phases.loading} loading</li>
+          <li><i className="ph-hauling" />{phases.hauling} hauling</li>
+          <li><i className="ph-returning" />{phases.returning} returning</li>
+          <li><i className="ph-waiting" />{phases.waiting + phases.tipping} at a stop</li>
+        </ul>
+      </section>
 
       {cases.length > 1 && (
         <section className="ops-cases" aria-label="Scenario comparison">
@@ -194,35 +257,42 @@ export function TangaMineOpsPanel({bridge}: {bridge: OpsBridge}) {
       )}
 
       <section className="ops-legend" aria-label="Road colour key">
-        <span className="ops-label">Road waiting</span>
+        <span className="ops-label">Road colour = waiting</span>
         <span><i className="low" />Low</span><span><i className="mid" />Medium</span><span><i className="high" />High</span>
       </section>
-
-      <section className="ops-chat" aria-label="Ask the mine planner" aria-live="polite">
-        {messages.length === 0 && <p className="ops-hint">Ask for a run, a fleet change or a comparison.</p>}
-        {messages.map(m => (
-          <div key={m.id} className={`ops-msg ops-msg--${m.role}`}>
-            {m.tool && <span className="ops-tool">{m.tool}</span>}
-            <p>{m.text}</p>
-          </div>
-        ))}
-      </section>
-      <div className="ops-chips">
-        <button type="button" onClick={() => apply(fleet, undefined, 'Simulate 24 hours with the current fleet.')}>Simulate</button>
-        <button type="button" onClick={() => apply({...fleet, trucks: Math.min(30, fleet.trucks + 3)}, undefined, 'Add 3 trucks.')}>Add 3 trucks</button>
-        <button type="button" onClick={compare}>Compare {fleets.join(' · ')}</button>
-        <button type="button" onClick={worstRoad}>Worst road</button>
-        <button type="button" onClick={undo}>Undo</button>
-      </div>
-      <form className="ops-ask" onSubmit={e => { e.preventDefault(); if (draft.trim()) { ask(draft.trim()); setDraft(''); } }}>
-        <label htmlFor="ops-ask-input" className="ops-sr">Ask a question</label>
-        <input id="ops-ask-input" value={draft} onChange={e => setDraft(e.target.value)} placeholder="e.g. add 3 trucks" />
-        <button type="submit">Ask</button>
-      </form>
 
 
       <button type="button" className="ops-assume" aria-expanded={showAssumptions} onClick={() => setShowAssumptions(v => !v)}>Assumptions &amp; limits</button>
       {showAssumptions && <ul className="ops-assumptions">{SIM_ASSUMPTIONS.map(a => <li key={a}>{a}</li>)}</ul>}
+      </div>
+
+      <div className="ops-dock">
+        <div className="ops-replay">
+          <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause replay' : 'Play replay'}>{playing ? 'Ⅱ' : '▶'}</button>
+          <div className="ops-time">
+            <div><output>{clock(clockSec)}</output><select aria-label="Replay speed" value={speed} onChange={e => changeSpeed(Number(e.target.value))}>
+              {REPLAY_SPEEDS.map(value => <option key={value} value={value}>{value === 60 ? '1 min / s' : value < 60 ? `${value} s / s` : `${value / 60} min / s`}</option>)}
+            </select></div>
+            <input type="range" aria-label="Replay time" min={0} max={86400} step={60} value={clockSec} onChange={e => scrub(Number(e.target.value))} />
+          </div>
+        </div>
+        {latest && <section className="ops-answer" aria-label="Latest answer" aria-live="polite">
+          {latest.question && <span className="ops-q">{latest.question}</span>}
+          {latest.answer.tool && <span className="ops-tool">{latest.answer.tool}</span>}
+          <p>{latest.answer.text}</p>
+        </section>}
+        <div className="ops-chips">
+          <button type="button" onClick={() => apply({...fleet, trucks: Math.min(30, fleet.trucks + 3)}, undefined, 'Add 3 trucks.')}>+3 trucks</button>
+          <button type="button" onClick={compare} title={`Compare ${fleets.join(', ')} trucks`}>Compare fleets</button>
+          <button type="button" onClick={worstRoad}>Worst road</button>
+          <button type="button" onClick={undo}>Undo</button>
+        </div>
+        <form className="ops-ask" onSubmit={e => { e.preventDefault(); if (draft.trim()) { ask(draft.trim()); setDraft(''); } }}>
+          <label htmlFor="ops-ask-input" className="ops-sr">Ask a question</label>
+          <input id="ops-ask-input" value={draft} onChange={e => setDraft(e.target.value)} placeholder="e.g. what if we had 12 trucks?" />
+          <button type="submit">Ask</button>
+        </form>
+      </div>
     </aside>
   );
 }

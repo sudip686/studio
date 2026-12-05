@@ -1,4 +1,18 @@
-.ops-panel{position:absolute;box-sizing:border-box;right:24px;top:72px;bottom:184px;width:min(360px,calc(100vw - 48px));overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;background:rgba(11,13,16,.92);border:1px solid rgba(230,225,216,.16);border-radius:12px;color:#e6e1d8;font-family:var(--font-body,Inter,system-ui,sans-serif);font-size:13px;z-index:30;scrollbar-width:thin}
+.ops-panel{position:absolute;box-sizing:border-box;right:24px;top:72px;bottom:96px;width:min(372px,calc(100vw - 48px));overflow:hidden;display:flex;flex-direction:column;gap:0;padding:0;background:rgba(11,13,16,.92);border:1px solid rgba(230,225,216,.16);border-radius:12px;color:#e6e1d8;font-family:var(--font-body,Inter,system-ui,sans-serif);font-size:13px;z-index:30;scrollbar-width:thin}
+.ops-head{flex:none;padding:14px 16px 10px;border-bottom:1px solid rgba(230,225,216,.12)}
+.ops-lede{margin:6px 0 0;color:#c9c2b6;font-size:12.5px;line-height:1.45}
+.ops-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:12px 16px;scrollbar-width:thin;overscroll-behavior:contain}
+.ops-dock{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 16px 12px;border-top:1px solid rgba(230,225,216,.14);background:rgba(16,18,22,.98)}
+.ops-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ops-steps li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px;border-radius:8px;background:rgba(230,225,216,.05);font-size:11.5px;line-height:1.35;color:#d8d1c5}
+.ops-steps b{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(240,183,106,.16);color:#f0b76a;font:600 11px var(--font-mono,ui-monospace,monospace)}
+.ops-steps strong{color:#f4efe6;font-weight:600}
+.ops-now{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:8px;background:rgba(230,225,216,.05);border:1px solid rgba(230,225,216,.1)}
+.ops-now ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.ops-now li{display:flex;align-items:center;gap:6px}
+.ops-now i{width:8px;height:8px;border-radius:50%}
+.ph-loading{background:#f0b76a}.ph-hauling{background:#ff8a4c}.ph-returning{background:#4fa3c7}.ph-waiting{background:#8d8579}
+.ops-kpis small{color:#8d8579;font-size:10.5px}
 .ops-panel h2{margin:4px 0 0;color:#f4efe6;font-family:var(--font-display,Archivo,system-ui,sans-serif);font-weight:500;font-size:24px;line-height:1.1}
 .ops-eyebrow,.ops-label,.ops-tool{font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#a89c94}
 .ops-eyebrow{color:#d96a2a}
@@ -11,7 +25,8 @@
 .ops-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ops-stepper,.ops-toggle{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid rgba(230,225,216,.16);border-radius:8px}
 .ops-stepper>div,.ops-toggle>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.ops-stepper button{width:44px;padding:0;font-size:18px}
+.ops-stepper button,.ops-toggle button{min-height:38px!important}
+.ops-stepper button{width:40px;padding:0;font-size:18px}
 .ops-stepper output{font-size:22px;font-weight:500}
 .ops-toggle button{flex:1;padding:0 6px;font-size:12px}
 .ops-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -26,7 +41,7 @@
 .ops-legend span{display:inline-flex;align-items:center;gap:6px}
 .ops-legend i{display:inline-block;width:18px;height:5px;border-radius:2px}
 .ops-legend .low{background:#4fa3c7}.ops-legend .mid{background:#e5b25a}.ops-legend .high{background:#ff8a4c}
-.ops-chat{display:flex;flex-direction:column;gap:8px;min-height:40px}
+.ops-chat{display:flex;flex-direction:column;gap:8px;min-height:32px}
 .ops-hint{margin:0;color:#a89c94}
 .ops-msg{padding:8px 10px;border-radius:8px;max-width:92%}
 .ops-msg p{margin:0;line-height:1.45}
@@ -34,19 +49,71 @@
 .ops-msg--assistant{align-self:flex-start;background:rgba(230,225,216,.06);border:1px solid rgba(230,225,216,.12)}
 .ops-tool{display:block;margin-bottom:4px;color:#8fc3d6}
 .ops-chips{display:flex;flex-wrap:wrap;gap:6px}
-.ops-chips button{min-height:44px;font-size:12px;border-radius:22px}
+.ops-chips{flex-wrap:nowrap!important}
+.ops-chips button{flex:1 1 auto;min-height:36px;padding:0 8px;font-size:11.5px;border-radius:18px;white-space:nowrap}
 .ops-ask{display:flex;gap:8px}
-.ops-ask input{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(230,225,216,.22);background:rgba(0,0,0,.3)}
+.ops-ask button{min-height:38px}
+.ops-ask input{flex:1;min-width:0;height:38px;padding:0 12px;border-radius:8px;border:1px solid rgba(230,225,216,.22);background:rgba(0,0,0,.3)}
 .ops-replay{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(230,225,216,.12);border-bottom:1px solid rgba(230,225,216,.12)}
 .ops-replay>button{width:44px;padding:0;border-radius:22px;background:#f0b76a;color:#1a1408;border-color:#f0b76a}
 .ops-time{flex:1;display:flex;flex-direction:column;gap:4px}
 .ops-time>div{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono,ui-monospace,monospace)}
 .ops-time select{height:32px;background:rgba(0,0,0,.3);border:1px solid rgba(230,225,216,.22);border-radius:6px}
 .ops-time input{width:100%;accent-color:#f0b76a;min-height:24px}
-.ops-assume{align-self:flex-start;min-height:44px;background:transparent!important;border:none!important;color:#a89c94;text-decoration:underline}
+.ops-assume{align-self:flex-start;min-height:32px!important;padding:0!important;background:transparent!important;border:none!important;color:#a89c94;text-decoration:underline}
 .ops-assumptions{margin:0;padding-left:18px;color:#c9c2b6;line-height:1.5;font-size:12px}
 .ops-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (max-width:900px){.ops-panel{left:12px;right:12px;width:auto;top:auto;bottom:88px;max-height:46vh}}
+@media (max-width:900px){.ops-panel{left:12px;right:12px;width:auto;top:auto;bottom:88px;max-height:56vh}}
+@media (max-height:700px){.ops-steps,.ops-lede{display:none}}
 @media (prefers-reduced-motion:reduce){.ops-panel *{transition:none!important}}
 /* Cinema mode hides unlisted deck children; this slide needs its panel. */
 .tanga-deck.tanga-deck--cinema > .ops-panel{display:flex!important}
+/* The ops panel occupies the hero corner; its own header carries the illustrative caveat. */
+.tanga-deck.tanga-deck--cinema:has(> .ops-panel) .tanga-cinema__hero{display:none}
+.ops-answer{max-height:96px;overflow-y:auto;padding:8px 10px;border-radius:8px;background:rgba(230,225,216,.06);border:1px solid rgba(230,225,216,.12);scrollbar-width:thin}
+.ops-answer p{margin:0;font-size:12.5px;line-height:1.45}
+.ops-q{display:block;margin-bottom:4px;color:#c9c2b6;font-size:11.5px;font-style:italic}
+.ops-q::before{content:'You: '}
+.tanga-deck.tanga-deck--cinema > .ops-panel{top:88px}
+/* Let the Cinema transparency menu open over the panel. */
+.tanga-deck.tanga-deck--cinema:has(.tanga-transparency[data-open="true"]) > .ops-panel{z-index:29}
+/* Compact pass: header carries the explainer, the dock carries replay + answer + actions. */
+.ops-head{padding:12px 16px 10px}
+.ops-panel h2{font-size:21px}
+.ops-lede{margin-top:4px;font-size:12px;line-height:1.4}
+.ops-head .ops-steps{margin-top:8px;gap:4px}
+.ops-head .ops-steps li{flex-direction:row;align-items:center;gap:6px;padding:5px 6px;font-size:10.5px;line-height:1.25}
+.ops-head .ops-steps b{width:18px;height:18px;font-size:10px}
+.ops-kpis>div{padding:8px 10px;gap:2px}
+.ops-kpis strong{font-size:17px}
+.ops-stepper,.ops-toggle{padding:8px 10px}
+.ops-dock .ops-replay{padding:0;border:0;gap:8px}
+.ops-dock .ops-replay>button{width:36px;min-height:36px!important;height:36px}
+.ops-dock .ops-time{gap:2px}
+.ops-dock .ops-time select{height:28px;font-size:11.5px}
+.ops-dock .ops-time input{min-height:18px}
+.ops-answer{max-height:68px}
+/* Insight pass: why the slide matters + the fleet-sizing curve. */
+.ops-why{margin:6px 0 0;padding:6px 9px;border-left:2px solid #f0b76a;background:rgba(240,183,106,.08);border-radius:0 6px 6px 0;color:#d8d1c5;font-size:11.5px;line-height:1.4}
+.ops-why strong{display:block;color:#f0b76a;font:600 9.5px var(--font-mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
+.ops-insight{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid rgba(240,183,106,.45);background:linear-gradient(180deg,rgba(240,183,106,.12),rgba(240,183,106,.03))}
+.ops-insight--over{border-color:rgba(255,138,76,.55);background:linear-gradient(180deg,rgba(255,138,76,.14),rgba(255,138,76,.03))}
+.ops-insight--under{border-color:rgba(79,163,199,.55);background:linear-gradient(180deg,rgba(79,163,199,.14),rgba(79,163,199,.03))}
+.ops-insight__head{display:flex;flex-direction:column;gap:2px}
+.ops-insight__head strong{font-size:16px;font-weight:600;color:#f4efe6}
+.ops-insight--over .ops-insight__head strong{color:#ffb07f}
+.ops-insight--under .ops-insight__head strong{color:#8fc9e0}
+.ops-insight--matched .ops-insight__head strong{color:#f6cf94}
+.ops-insight>p{margin:0;font-size:12px;line-height:1.4;color:#d8d1c5}
+.ops-curve{display:flex;align-items:flex-end;gap:2px;height:46px;padding-top:4px}
+.ops-panel .ops-curve__bar{flex:1;min-width:0;min-height:0!important;padding:0;border:0;border-radius:2px 2px 0 0;background:rgba(240,183,106,.55);cursor:pointer;transition:filter .15s}
+.ops-panel .ops-curve__bar.is-past{background:rgba(141,133,121,.45)}
+.ops-panel .ops-curve__bar.is-sweet{background:#f0b76a}
+.ops-panel .ops-curve__bar.is-current{background:#f4efe6;box-shadow:0 0 0 1px #f4efe6,0 0 10px rgba(244,239,230,.45)}
+.ops-panel .ops-curve__bar:hover{filter:brightness(1.3)}
+.ops-panel .ops-curve__bar[aria-pressed="true"]{color:inherit}
+.ops-curve__axis{display:flex;justify-content:space-between;gap:6px;font:10px var(--font-mono,ui-monospace,monospace);color:#8d8579}
+.ops-curve__sweet{color:#f0b76a}
+.ops-flow{margin:6px 0 0;font-size:11px;line-height:1.35;color:#a89c94}
+.ops-flow b{color:#f4efe6;font-weight:600}
+.ops-answer{max-height:60px}

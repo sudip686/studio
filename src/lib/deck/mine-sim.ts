@@ -289,6 +289,63 @@ export function runMineSim(config: SimConfig): SimResult {
   };
 }
 
+/** Simulated seconds per real second. At 60× a ~2 km haul takes a few real seconds, slow enough to follow one truck. */
+export const DEFAULT_REPLAY_SPEED = 60;
+export const REPLAY_SPEEDS = [30, 60, 120, 300] as const;
+
+export type TruckPhase = 'loading' | 'hauling' | 'returning' | 'tipping' | 'waiting';
+
+/** What each truck is doing at `t`, from the simulated legs. */
+export function phaseCounts(result: SimResult, t: number): Record<TruckPhase, number> {
+  const counts: Record<TruckPhase, number> = {loading: 0, hauling: 0, returning: 0, tipping: 0, waiting: 0};
+  const current = new Map<number, SimLeg>();
+  for (const leg of result.legs) if (leg.t0 <= t && t < leg.t1) current.set(leg.truck, leg);
+  for (const leg of current.values()) {
+    if (leg.kind === 'load') counts.loading++;
+    else if (leg.kind === 'haul') counts.hauling++;
+    else if (leg.kind === 'toShovel') counts.returning++;
+    else if (leg.kind === 'dump') counts.tipping++;
+    else counts.waiting++;
+  }
+  return counts;
+}
+
+export type FleetPoint = {trucks: number; totalT: number; queueShare: number; shovelUse: number};
+
+/** Daily tonnes, truck waiting and shovel use for each fleet size, all on the same seed. */
+export function fleetSweep(base: SimConfig, fleets: number[]): FleetPoint[] {
+  return fleets.map(trucks => {
+    const r = runMineSim({...base, trucks});
+    const shovelUse = r.shovels.reduce((sum, s) => sum + s.utilisation, 0) / Math.max(1, r.shovels.length);
+    return {trucks, totalT: r.totalT, queueShare: r.queueShare, shovelUse};
+  });
+}
+
+/** Share of the best single-truck gain below which one more truck is judged poor value. */
+export const SWEET_SPOT_GAIN_SHARE = 0.3;
+
+/**
+ * Largest fleet whose last truck still added a worthwhile share of the best
+ * marginal gain. Beyond it the shovels saturate and extra trucks mostly queue.
+ */
+export function sweetSpot(points: FleetPoint[]): number {
+  if (points.length < 2) return points[0]?.trucks ?? 0;
+  const gains = points.slice(1).map((p, i) => ({trucks: p.trucks, gain: p.totalT - points[i].totalT}));
+  const best = Math.max(...gains.map(g => g.gain));
+  if (best <= 0) return points[0].trucks;
+  let sweet = points[0].trucks;
+  for (const g of gains) { if (g.gain >= best * SWEET_SPOT_GAIN_SHARE) sweet = g.trucks; else break; }
+  return sweet;
+}
+
+export type FleetVerdict = 'under' | 'matched' | 'over';
+
+export function fleetVerdict(trucks: number, sweet: number): FleetVerdict {
+  if (trucks < sweet - 1) return 'under';
+  if (trucks > sweet + 1) return 'over';
+  return 'matched';
+}
+
 export type ScenarioSpec = {trucks: number; capKmh: number | null};
 
 /** Scenario tree, e.g. fleets x road cap, all on the same seed. */

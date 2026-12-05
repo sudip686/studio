@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {buildHaulTruck, routePosition} from './mine-haulage';
 import {cloneBlenderModel} from './blender-models';
-import type {SimLeg, SimResult, SimRoadId} from './mine-sim';
+import {DEFAULT_REPLAY_SPEED, type SimLeg, type SimResult, type SimRoadId} from './mine-sim';
 
 /**
  * 3D replay of a mine-sim result along the existing generated display routes.
@@ -25,8 +25,9 @@ export type OpsBridge = {
 };
 
 export function createOpsBridge(): OpsBridge {
-  return {active: false, playing: true, result: null, clockSec: 6 * 3600, speed: 600, selectedTruck: null, routeLengthM: {}, routesReady: false};
+  return {active: false, playing: true, result: null, clockSec: 6 * 3600, speed: DEFAULT_REPLAY_SPEED, selectedTruck: null, routeLengthM: {}, routesReady: false};
 }
+
 
 export type OpsRoutes = Partial<Record<SimRoadId, THREE.Vector3[]>>;
 
@@ -66,7 +67,7 @@ function ribbon(points: THREE.Vector3[], halfWidth: number, lift: number) {
 
 type TruckRig = {group: THREE.Group; load: THREE.Mesh; legs: SimLeg[]; cursor: number};
 
-const QUEUE_SPACING_M = 26;
+const QUEUE_SPACING_M = 48;
 
 const COOL = new THREE.Color(0x4fa3c7), WARM = new THREE.Color(0xe5b25a), HOT = new THREE.Color(0xff8a4c);
 
@@ -89,8 +90,8 @@ export class OpsReplay {
       if (!points || points.length < 2) continue;
       this.lengths[id] = polylineLength(points);
       const mesh = new THREE.Mesh(
-        ribbon(points, 7, 1.2),
-        new THREE.MeshBasicMaterial({color: COOL, transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}),
+        ribbon(points, 11, 3.5),
+        new THREE.MeshBasicMaterial({color: COOL, transparent: true, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}),
       );
       mesh.name = `Road waiting overlay · ${id}`;
       mesh.renderOrder = 6;
@@ -112,6 +113,13 @@ export class OpsReplay {
   }
 
   get routeLengthM() { return this.lengths; }
+
+  /** Local-space bounds of both haul corridors, for framing the whole circuit. */
+  routeBounds() {
+    const box = new THREE.Box3();
+    for (const points of Object.values(this.routes)) for (const point of points ?? []) box.expandByPoint(point);
+    return box;
+  }
 
   private buildShovel(at: THREE.Vector3, name: string) {
     const modelled = cloneBlenderModel('excavator');
@@ -150,7 +158,7 @@ export class OpsReplay {
     for (const leg of result.legs) byTruck[leg.truck]?.push(leg);
     for (let truck = 0; truck < result.config.trucks; truck++) {
       const group = this.truckTemplate.clone(true);
-      group.scale.setScalar(3);
+      group.scale.setScalar(4.5);
       group.name = `Replay truck T-${String(truck + 1).padStart(2, '0')}`;
       const load = this.mound.clone();
       group.add(load);

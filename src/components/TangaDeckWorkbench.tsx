@@ -121,7 +121,7 @@ type SceneLoadState = 'idle' | 'loading' | 'ready' | 'degraded' | 'error';
 type AssetQuality = 'preview' | 'standard' | 'high';
 type GraphitePeerProjectRow = ReturnType<typeof graphitePeerRows>[number];
 
-type ThreeCameraAction = 'geologyPlan' | 'geologyTilt' | 'geologyDepth' | 'resetView' | 'terrainProfile' | 'developmentOverview' | 'sitePlan' | 'siteOblique' | 'feedPoint' | 'siteServices' | 'tailingsView' | 'wasteView' | 'campusView' | 'plantDetail' | 'northPit' | 'southPit' | 'revealPitBlocks' | 'zoomIn' | 'zoomOut' | 'tiltUp' | 'projectAngle' | 'revealSection' | 'restoreSection' | 'bottomView' | 'rotateDegrees' | 'orbit360' | 'orbitVertical360';
+type ThreeCameraAction = 'geologyPlan' | 'geologyTilt' | 'geologyDepth' | 'resetView' | 'terrainProfile' | 'developmentOverview' | 'sitePlan' | 'siteOblique' | 'feedPoint' | 'opsOverview' | 'siteServices' | 'tailingsView' | 'wasteView' | 'campusView' | 'plantDetail' | 'northPit' | 'southPit' | 'revealPitBlocks' | 'zoomIn' | 'zoomOut' | 'tiltUp' | 'projectAngle' | 'revealSection' | 'restoreSection' | 'bottomView' | 'rotateDegrees' | 'orbit360' | 'orbitVertical360';
 
 const DEVELOPMENT_CAMERAS:Record<DevelopmentView,ThreeCameraAction>={overview:'developmentOverview',feed:'feedPoint',plant:'plantDetail',services:'siteServices',tailings:'tailingsView',waste:'wasteView',campus:'campusView'};
 
@@ -925,7 +925,7 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
     {id: 'services', label: 'Site services', detail: 'Workshop, laboratory, offices and site-water provision', threeAction: 'siteServices'},
     {id:'tailings',label:'Tailings and water',detail:'Distinguish the illustrative tailings cell and separate ponds',threeAction:'tailingsView'},
     {id:'campus',label:'Lowland site from above',detail:'Read the relationships across the conceptual campus',threeAction:'campusView'},
-    {id:'ops-sim',label:'Run a day at the pits',detail:'Replay 24 h of truck and shovel cycles on the conceptual pits. Fleet and cycle times are assumed.',threeAction:'feedPoint'},
+    {id:'ops-sim',label:'Run a day at the pits',detail:'Watch an assumed truck fleet haul ore to the feed point and waste to the landform for one simulated day. Change the fleet to see where queues form.',threeAction:'opsOverview'},
   ],
   comparison: [
     {id: 'site', label: 'From mine site to coast', detail: 'Reorient above the Tanga project before following the connection to the port.', view: VIEW_STATES.comparison},
