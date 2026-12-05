@@ -7,6 +7,7 @@ import {cameraEase} from '@/lib/deck/presentation-motion';
 import {toggleAmbientSound, ambientSoundOn} from '@/lib/deck/ambient-sound';
 import TangaChapterFx from './TangaChapterFx';
 import TangaTransparency from './TangaTransparency';
+import TangaFilmOverlay, {type CinemaFilm} from './TangaFilmOverlay';
 
 const COUNT_MS = 1400;
 const HINT_DELAY_MS = 1000;
@@ -66,7 +67,7 @@ function replayTitleReveal() {
   title.classList.add('is-revealing');
 }
 
-export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote, onBookend, chapter, next, onAct}: {
+export default function TangaCinemaLayer({mode, shot, step, total, onInspect, layers, onLayerOpacity, heroNote, onBookend, chapter, next, onAct, film}: {
   mode: string;
   shot?: string;
   step: number;
@@ -85,6 +86,8 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   next?: ChapterRef & {onGo: () => void};
   /** Closing chapter: revisit an act from its beacon. */
   onAct?: (actIndex: number) => void;
+  /** Chapters with an optional pre-rendered film: adds a Film button and player. */
+  film?: CinemaFilm;
 }) {
   const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
@@ -115,6 +118,9 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     };
   }, [mode, shot, hero?.value, hero?.caption, heroNote]);
   useEffect(() => { replayTitleReveal(); }, [mode, shot]);
+  const [filmOpen, setFilmOpen] = useState(false);
+  // A film belongs to one chapter; leaving it closes the player.
+  useEffect(() => { setFilmOpen(false); }, [mode]);
   const [hintOn, setHintOn] = useState(false);
   useEffect(() => {
     if (hintedChapters.has(mode)) return;
@@ -155,10 +161,12 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     <p className="tanga-cinema__hint" data-on={hintOn} aria-hidden="true">I inspect · ← → move · M sound</p>
     <div className="tanga-cinema__tools">
       {onBookend && <button type="button" className="tanga-cinema__inspect" onClick={onBookend}>Closing ▸</button>}
+      {film && <button type="button" className="tanga-cinema__inspect" onClick={() => setFilmOpen(true)}>Film ▸</button>}
       {layers && onLayerOpacity && <TangaTransparency layers={layers} onOpacity={onLayerOpacity} variant="cinema"/>}
       <button type="button" className="tanga-cinema__inspect" aria-pressed={sound} onClick={toggleAmbientSound} aria-keyshortcuts="M">Sound <kbd>M</kbd></button>
       <button type="button" className="tanga-cinema__inspect" onClick={onInspect} aria-keyshortcuts="I">Inspect <kbd>I</kbd></button>
     </div>
+    {film && filmOpen && <TangaFilmOverlay film={film} onClose={() => setFilmOpen(false)}/>}
     <div className="tanga-cinema__progress" role="progressbar" aria-label="Presentation progress" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1}>
       <i style={{transform: `scaleX(${progress})`}}/>
     </div>

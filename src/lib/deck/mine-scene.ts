@@ -4,6 +4,7 @@ import {addPlantDetail, batchPlantMeshes, PLANT_PROCESS_STAGES} from './mine-pla
 import {SITE_EARTHWORK_OPACITY} from './stable-materials';
 import {cloneBlenderModel, hideProceduralSurface} from './blender-models';
 import {PIT_BENCH_REALISM,PIT_MAX_VERTICES,PIT_SUBDIVISIONS_LEGACY,PIT_SUBDIVISIONS_REALISM,buildSmoothedDistanceField,shadeBench} from './pit-bench-realism';
+import {createWaterMaterial} from './water-fx';
 
 /** Illustrative industrial campus: 400 × 280 local units, scaled to CONCEPT. */
 export function buildConcentrator(options: {deferPlantDetail?: boolean; processCutaway?: boolean} = {}) {
@@ -408,6 +409,14 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
     shed('Administration and laboratory',-20,194,75,44,18);
     for(let i=0;i<6;i++)box(9,5,.4,-51+i*12,12,216.3,materials.water,'Administration glazing');
   }
+  // Site support: utility vehicles at the workshop, diesel storage, light towers and the incoming power line.
+  // Each is a Blender model with no procedural stand-in; if the GLB fails to load it is simply absent.
+  placeModel('pickup_truck',-190,.3,232,1.8,Math.PI/2);
+  placeModel('pickup_truck',-124,.3,232,1.8,Math.PI/2+.12);
+  placeModel('fuel_tank',-60,0,140,1,Math.PI/2);
+  placeModel('light_tower',-140,0,100,1.6,.6);
+  placeModel('light_tower',150,0,110,1.6,-.8);
+  for(const x of [-95,-30])placeModel('power_pylon',x,0,-96,1,0);
   if(!placeModel('heavy_vehicle_workshop',-155,0,194)){
     shed('Heavy vehicle workshop and spares',-155,194,115,58,24);
     for(const x of [-192,-155,-118])box(25,18,.4,x,9,223.3,materials.roof,'Workshop roller shutter bay');
@@ -441,7 +450,7 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   basinStrip(crest,innerCrest,earth,'Site water bund crest');
   basinStrip(innerCrest,shore,materials.roof,'Site water exposed liner');
   const pool=new THREE.Shape(shore.map(v=>new THREE.Vector2(v.x,-v.z)));
-  mesh(new THREE.ShapeGeometry(pool),materials.water,0,2.2,0,'Site water / reclaim allowance · illustrative').rotation.x=-Math.PI/2;
+  mesh(new THREE.ShapeGeometry(pool),createWaterMaterial(0x759593),0,2.2,0,'Site water / reclaim allowance · illustrative').rotation.x=-Math.PI/2;
   for(const x of [-246,246]){
     for(let z=-246;z<=246;z+=24)box(.7,5,.7,x,2.5,z,materials.steel,'Perimeter fence post');
     for(const y of [2,4.5])box(.4,.4,492,x,y,0,materials.steel,'Perimeter fence rail');

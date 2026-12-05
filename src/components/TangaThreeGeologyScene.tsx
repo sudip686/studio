@@ -45,6 +45,7 @@ import TangaTransparency from './TangaTransparency';
 import {loadBlenderModels} from '@/lib/deck/blender-models';
 import {OpsReplay, drapedLine, type OpsBridge} from '@/lib/deck/mine-ops-replay';
 import {placeLabels, type LabelCandidate, type Rect} from '@/lib/labels/declutter';
+import {setWaterTime} from '@/lib/deck/water-fx';
 
 // Keep the detailed factory model and downstream end-use scenes out of the
 // shared geology/drilling client chunk. They are only needed after the viewer
@@ -673,6 +674,11 @@ const TERRAIN_PATCH_DEPTH = 10_400;
 /** Resource section shot: lens and breathing room around the full width of the cut face. */
 const SECTION_SHOT_FOV = 40;
 const SECTION_SHOT_MARGIN = 1.6;
+/** Surface roads: resample the ground this often along a road, and hold the line this far above it. */
+const ROAD_DRAPE_STEP_M = 8;
+const ROAD_DRAPE_LIFT_M = 4;
+/** Mine-plan aerial perspective: far ridges soften toward a warm haze; near-field pits and plant stay true. */
+const MINE_PLAN_HAZE = {strength: 0.5, color: 0x4a4540, startM: 2400, rangeM: 7000};
 const TERRAIN_SEAM_COLOR = 0x34402f;
 /** Mine planning: seam fill is dropped within this distance of a pit outline's bounding box. */
 const PIT_SEAM_CLEARANCE_M = 60;
@@ -1793,14 +1799,25 @@ function loadSurfaceRoads(): Promise<SurfaceRoad[]> {
 function drapeLine(
   coordinates: Array<[number, number]>,
   resources: TangaTerrainResources | null,
-  lift: number
+  lift: number,
+  maxStepM = ROAD_DRAPE_STEP_M
 ): THREE.Vector3[] {
-  // OSM ways are already finely digitised, so vertices are dense enough to
-  // follow the ground without subdividing further.
-  return coordinates.map(([lon, lat]) => {
-    const flat = localPoint(lon, lat, 0);
-    return new THREE.Vector3(flat.x, terrainSurfaceY(resources, flat.x, -flat.z, lift), flat.z);
+  // OSM vertices can be hundreds of metres apart on straight stretches, so a
+  // line that only samples height at its vertices cuts across valleys and
+  // hangs in the air. Subdivide so every step re-samples the ground.
+  const flat = coordinates.map(([lon, lat]) => localPoint(lon, lat, 0));
+  const points: THREE.Vector3[] = [];
+  const at = (x: number, z: number) => new THREE.Vector3(x, terrainSurfaceY(resources, x, -z, lift), z);
+  flat.forEach((point, index) => {
+    if (index === 0) { points.push(at(point.x, point.z)); return; }
+    const previous = flat[index - 1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(point.x - previous.x, point.z - previous.z) / maxStepM));
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      points.push(at(previous.x + (point.x - previous.x) * t, previous.z + (point.z - previous.z) * t));
+    }
   });
+  return points;
 }
 
 async function readDrillIntervals(path: string, cache: RequestCache) {
@@ -3129,7 +3146,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
     configurePresentationRenderer(renderer, mode);
     // After the chapter renderer defaults, so the post stack's tone mapping and exposure win.
-    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower), mode === 'drillholes' ? {exposure: 1.25, bloomStrength: 0.7, bloomThreshold: 0.55} : {});
+    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower), mode === 'drillholes' ? {exposure: 1.25, bloomStrength: 0.7, bloomThreshold: 0.55} : mode === 'mine_planning' ? {haze: MINE_PLAN_HAZE} : {});
     host.dataset.postStack = postStack ? 'high' : 'basic';
     host.dataset.postExposure = String(renderer.toneMappingExposure);
     host.dataset.depthBuffer = 'adaptive-perspective';
@@ -4371,7 +4388,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           // the licence outline or the data.
           const isThrough = road.highway === 'tertiary';
           const line = new THREE.Line(
-            new THREE.BufferGeometry().setFromPoints(drapeLine(road.coordinates, terrainResources, 16)),
+            new THREE.BufferGeometry().setFromPoints(drapeLine(road.coordinates, terrainResources, ROAD_DRAPE_LIFT_M)),
             new THREE.LineBasicMaterial({
               color: isThrough ? 0xf5ead7 : 0xb9ab95,
               transparent: true,
@@ -6629,6 +6646,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         item.trail.instanceMatrix.needsUpdate=true;
       }
       host.dataset.truckVisible=String(Boolean(haulTrucks[0]?.mesh.visible));
+      setWaterTime(clock.getElapsedTime());
       if(opsReplay&&opsBridgeRef.current)opsReplay.update(opsBridgeRef.current,0);
       // Show grade cells only during the pit-concept beat. Site overview and
       // processing shots use the same camera/story state for their own work;

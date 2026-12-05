@@ -32,6 +32,7 @@ import TangaPeerBenchmark from './TangaPeerBenchmark';
 import TangaStoryCue from './TangaStoryCue';
 import TangaCinematicChrome from './TangaCinematicChrome';
 import TangaCinemaLayer from './TangaCinemaLayer';
+import type {CinemaFilm} from './TangaFilmOverlay';
 import TangaScrubber from './TangaScrubber';
 import TangaHexWipe from './TangaHexWipe';
 import {toggleAmbientSound} from '@/lib/deck/ambient-sound';
@@ -1027,6 +1028,12 @@ function storyIndexForMode(mode: WorkbenchMode) {
 function storyStepForMode(mode: WorkbenchMode) {
   return STORY_STEPS[storyIndexForMode(mode)] ?? STORY_STEPS[0];
 }
+
+// Optional pre-rendered films, offered from Cinema. Illustrative renders of the conceptual campus, never site footage.
+const CINEMA_FILMS: Partial<Record<WorkbenchMode, CinemaFilm>> = {
+  mine_planning: {src: '/film/plant-flythrough.mp4', label: 'Conceptual campus · fly-over', caption: 'Illustrative render of the conceptual processing campus · not site footage'},
+  metallurgy: {src: '/film/plant-flythrough.mp4', label: 'Conceptual campus · fly-over', caption: 'Illustrative render of the conceptual processing campus · not site footage'},
+};
 
 // Scenes rendered by the Three.js model rather than the deck/map.
 const MODEL_MODES = new Set<WorkbenchMode>(['drillholes', 'subsurface', 'resource', 'mine_planning', 'metallurgy']);
@@ -6128,6 +6135,7 @@ export default function TangaDeckWorkbench() {
               ? `Hole depth drawn ×${DRILLHOLE_DEPTH_SCALE} for legibility`
               : undefined}
         chapter={STORY_STEPS[activeStoryIndex]}
+        film={CINEMA_FILMS[activeMode]}
         onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined}
         next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}
       />}

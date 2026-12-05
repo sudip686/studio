@@ -1,3 +1,4 @@
+import {DustFx} from './dust-fx';
 import * as THREE from 'three';
 import {buildHaulTruck, routePosition} from './mine-haulage';
 import {cloneBlenderModel} from './blender-models';
@@ -65,7 +66,7 @@ function ribbon(points: THREE.Vector3[], halfWidth: number, lift: number) {
   return geometry;
 }
 
-type TruckRig = {group: THREE.Group; load: THREE.Mesh; legs: SimLeg[]; cursor: number};
+type TruckRig = {group: THREE.Group; load: THREE.Mesh; legs: SimLeg[]; cursor: number; dustDebt: number; lastAt: THREE.Vector3 | null};
 
 const QUEUE_SPACING_M = 48;
 /** Loading and tipping happen this far in from each road end. */
@@ -74,6 +75,16 @@ const LOAD_POINT_M = 6;
 /** Assumed belt speed, m/s; parcels move with the replay clock so pausing and scrubbing stay consistent. */
 const BELT_SPEED_MPS = 3.5;
 const BELT_PARCELS = 40;
+
+/**
+ * Dust is laid down by distance travelled, not by time: the replay runs at 60x, so a time-based rate
+ * would leave a truck hundreds of metres between puffs. Loading and tipping use a small time rate.
+ */
+const DUST_SPACING_M = 26;
+const DUST_RATE_WORKING = 3.5;
+const DUST_SIZE_M = 14;
+const DUST_LIFE_S = 2.6;
+const DUST_WIND = new THREE.Vector3(1.3, 0, 0.55);
 const CONVEYOR_COLOUR = 0x5fd0bd;
 
 /** Camera-facing map label with a constant screen size. */
@@ -119,6 +130,8 @@ export class OpsReplay {
   private conveyor: THREE.Vector3[] | null;
   private conveyorLength = 0;
   private parcels: THREE.InstancedMesh | null = null;
+  private dust = new DustFx();
+  private dustAt = new THREE.Vector3();
 
   /** `conveyor` is the feed-point → processing-plant belt, so the replay shows the whole ore chain. */
   constructor(routes: OpsRoutes, shovelRoadStarts: Partial<Record<SimRoadId, THREE.Vector3>> = {}, conveyor?: THREE.Vector3[], pitNames: Partial<Record<SimRoadId, string>> = {}) {
@@ -168,6 +181,7 @@ export class OpsReplay {
       new THREE.MeshStandardMaterial({color: 0x34302a, roughness: 1, metalness: 0}),
     );
     this.mound.position.set(0, 4.4, -1.6);
+    this.root.add(this.dust.mesh);
     this.root.visible = false;
   }
 
@@ -241,7 +255,7 @@ export class OpsReplay {
       group.traverse(object => { if (object instanceof THREE.Mesh) object.castShadow = true; });
       byTruck[truck].sort((a, b) => a.t0 - b.t0);
       this.root.add(group);
-      this.rigs.push({group, load, legs: byTruck[truck], cursor: 0});
+      this.rigs.push({group, load, legs: byTruck[truck], cursor: 0, dustDebt: 0, lastAt: null});
     }
     this.builtFor = result;
     // Road colour by waiting per truck-minute on that road.
@@ -338,8 +352,40 @@ export class OpsReplay {
       rig.group.rotation.y = Math.atan2(at.direction.x, at.direction.z) + (placed.flip ? Math.PI : 0);
       rig.load.visible = placed.loaded;
       rig.load.material = placed.road === 'oreHaul' ? this.oreLoad : this.wasteLoad;
+      if (bridge.playing) this.emitDust(rig, leg.kind, at, own);
     }
+    if (bridge.playing) this.dust.update(own);
     this.updateConveyor(bridge.result, t, groundYOffset);
+  }
+
+  /** Trucks on the move trail dust from the rear wheels; loading and tipping raise a smaller puff. */
+  private emitDust(rig: TruckRig, kind: SimLeg['kind'], at: {position: THREE.Vector3; direction: THREE.Vector3}, dt: number) {
+    const moving = kind === 'haul' || kind === 'toShovel';
+    const working = kind === 'load' || kind === 'dump';
+    const here = rig.group.position;
+    if (moving) {
+      if (rig.lastAt) {
+        const travelled = rig.lastAt.distanceTo(here);
+        // A jump this large is the clock wrapping or a rebuild, not driving.
+        if (travelled < 4000) rig.dustDebt += travelled / DUST_SPACING_M;
+      }
+      (rig.lastAt ??= new THREE.Vector3()).copy(here);
+    } else {
+      rig.lastAt = null;
+      if (working) rig.dustDebt += DUST_RATE_WORKING * dt; else { rig.dustDebt = 0; return; }
+    }
+    const behind = moving ? -9 : 0;
+    let puffs = 0;
+    while (rig.dustDebt >= 1 && puffs < 40) {
+      rig.dustDebt -= 1;
+      // The newest puff sits at the rear wheels; older ones are laid back along the path just driven.
+      const back = behind - (moving ? puffs * DUST_SPACING_M : 0);
+      puffs += 1;
+      this.dustAt.copy(here).addScaledVector(at.direction, back);
+      this.dustAt.y += 1.2;
+      this.dust.emit(this.dustAt, moving ? DUST_SIZE_M : DUST_SIZE_M * 1.3, DUST_LIFE_S, DUST_WIND);
+    }
+    if (rig.dustDebt > 40) rig.dustDebt = 0;
   }
 
   private parcelMatrix = new THREE.Matrix4();
@@ -363,6 +409,7 @@ export class OpsReplay {
   }
 
   dispose() {
+    this.dust.dispose();
     this.root.traverse(object => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();

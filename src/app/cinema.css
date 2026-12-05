@@ -473,3 +473,16 @@
 /* Every peer label gets the same dark halo as Tanga's, so names and tonnages read cleanly over the floor grid. */
 .tanga-skyline__label :is(span, strong) { text-shadow: 0 0 10px rgba(7,9,11,.95), 0 0 3px rgba(7,9,11,.95), 0 1px 2px rgba(7,9,11,.9); }
 .tanga-skyline__label:not([data-tanga='true']) span { opacity: .9; }
+
+/* Film overlay: a pre-rendered clip over the Cinema stage. */
+.tanga-film { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; padding: 7vh 6vw; background: rgba(7,9,11,.9); animation: tanga-cinema-in .5s ease both; }
+.tanga-film__frame { margin: 0; width: min(100%, 1180px); display: grid; gap: 12px; }
+.tanga-film__video { width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid rgba(230,225,216,.18); box-shadow: 0 30px 90px rgba(0,0,0,.6); }
+.tanga-film__frame figcaption { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(230,225,216,.7); }
+.tanga-film__frame figcaption b { font-weight: 600; color: #e6e1d8; }
+.tanga-film__close { position: absolute; top: 3vh; right: 4vw; padding: 9px 16px; font: 500 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #e6e1d8; background: rgba(230,225,216,.08); border: 1px solid rgba(230,225,216,.3); cursor: pointer; }
+.tanga-film__close:hover, .tanga-film__close:focus-visible { outline: none; background: rgba(217,106,42,.25); border-color: var(--tanga-orange, #D96A2A); }
+.tanga-film__close kbd { margin-left: 8px; opacity: .6; font: inherit; }
+@media (prefers-reduced-motion: reduce) { .tanga-film { animation: none; } }
+/* The film owns the frame: chapter title, hero stat and navigation step aside while it plays. */
+.tanga-deck:has(.tanga-film) :is(.tanga-deck__title, .tanga-scrubber, .tanga-cinema__next, .tanga-cinema__hero, .tanga-cinema__chapter, .tanga-cinema__tools, .tanga-cinema__progress, .tanga-cinema__hint) { visibility: hidden; }

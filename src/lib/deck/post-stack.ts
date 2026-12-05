@@ -7,7 +7,10 @@ import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 export type PostQuality = 'off' | 'low' | 'high';
 
-export type PostLook = {exposure?: number; bloomStrength?: number; bloomThreshold?: number};
+/** Aerial haze: geometry beyond `startM` blends toward `color`, never past `strength`. Sky is untouched. */
+export type HazeLook = {strength: number; color: number; startM: number; rangeM: number};
+
+export type PostLook = {exposure?: number; bloomStrength?: number; bloomThreshold?: number; haze?: HazeLook};
 
 /** `?post=off|low|high` overrides the automatic choice (used for perf checks). */
 export function resolvePostQuality(lowPower: boolean): PostQuality {
@@ -41,6 +44,44 @@ const GradeShader = {
       gl_FragColor = vec4(c, src.a);
     }`,
 };
+
+// Depth-based aerial perspective, run on the linear HDR scene before bloom and tone mapping.
+const HazeShader = {
+  uniforms: {
+    tDiffuse: {value: null as THREE.Texture | null}, tDepth: {value: null as THREE.Texture | null},
+    cameraNear: {value: 0.1}, cameraFar: {value: 1000}, strength: {value: 0},
+    startM: {value: 2000}, rangeM: {value: 6000}, hazeColor: {value: new THREE.Color(0xffffff)},
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse, tDepth; uniform float cameraNear, cameraFar, strength, startM, rangeM; uniform vec3 hazeColor; varying vec2 vUv;
+    void main(){
+      vec4 src = texture2D(tDiffuse, vUv);
+      float depth = texture2D(tDepth, vUv).x;
+      if (depth >= 0.99999) { gl_FragColor = src; return; }
+      float dist = cameraNear * cameraFar / (cameraFar - (cameraFar - cameraNear) * depth);
+      float f = smoothstep(startM, startM + rangeM, dist) * strength;
+      gl_FragColor = vec4(mix(src.rgb, hazeColor, f), src.a);
+    }`,
+};
+
+/** ShaderPass that feeds the scene render's depth texture to the haze shader each frame. */
+class HazePass extends ShaderPass {
+  constructor(private readonly camera: THREE.PerspectiveCamera, look: HazeLook) {
+    super(HazeShader);
+    this.uniforms.strength.value = look.strength;
+    this.uniforms.startM.value = look.startM;
+    this.uniforms.rangeM.value = look.rangeM;
+    (this.uniforms.hazeColor.value as THREE.Color).set(look.color);
+  }
+  render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    if (!readBuffer.depthTexture) { this.uniforms.strength.value = 0; }
+    this.uniforms.tDepth.value = readBuffer.depthTexture;
+    this.uniforms.cameraNear.value = this.camera.near;
+    this.uniforms.cameraFar.value = this.camera.far;
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
 
 // Adaptive level: 2 = full, 1 = no bloom, 0 = bypass composer. Steps down when
 // the smoothed frame time stays over budget; never steps back up in a session.
@@ -82,10 +123,27 @@ export function createPostStack(
   // Half-float targets need a renderable float extension; without it the composer outputs black.
   const gl = renderer.getContext();
   const halfFloatOk = renderer.capabilities.isWebGL2 && !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
-  const target = halfFloatOk ? undefined : new THREE.WebGLRenderTarget(size.x, size.y, {type: THREE.UnsignedByteType});
+  const hazy = Boolean(look.haze && look.haze.strength > 0 && (camera as THREE.PerspectiveCamera).isPerspectiveCamera);
+  // Haze needs the scene's depth, so that target carries a depth texture (clones keep it).
+  const target = halfFloatOk && !hazy ? undefined : new THREE.WebGLRenderTarget(size.x, size.y, {
+    type: halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    ...(hazy ? {depthTexture: new THREE.DepthTexture(size.x, size.y)} : {}),
+  });
   const composer = new EffectComposer(renderer, target);
+  // A render target's depth texture is not resized with it, and a mismatch leaves the framebuffer
+  // incomplete (black output), so keep both targets' depth textures at the drawing-buffer size.
+  const syncDepth = (width: number, height: number, pixelRatio: number) => {
+    for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+      if (!rt.depthTexture) continue;
+      rt.depthTexture.image.width = Math.max(1, Math.floor(width * pixelRatio));
+      rt.depthTexture.image.height = Math.max(1, Math.floor(height * pixelRatio));
+      rt.depthTexture.dispose();
+    }
+  };
+  if (hazy) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(size.x, size.y); syncDepth(size.x, size.y, renderer.getPixelRatio()); }
   const governor = createPostGovernor();
   composer.addPass(new RenderPass(scene, camera));
+  if (hazy) composer.addPass(new HazePass(camera as THREE.PerspectiveCamera, look.haze!));
   // Threshold keeps bloom on emissive/specular highlights only (selective by luminance).
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), look.bloomStrength ?? 0.35, 0.6, look.bloomThreshold ?? 0.9);
   composer.addPass(bloom);
@@ -100,7 +158,7 @@ export function createPostStack(
       grade.uniforms.time.value = elapsed;
       composer.render();
     },
-    setSize: (width, height, pixelRatio) => { composer.setPixelRatio(pixelRatio); composer.setSize(width, height); },
+    setSize: (width, height, pixelRatio) => { composer.setPixelRatio(pixelRatio); composer.setSize(width, height); if (hazy) syncDepth(width, height, pixelRatio); },
     dispose: () => composer.dispose(),
   };
 }
