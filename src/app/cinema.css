@@ -376,6 +376,12 @@
 .tanga-factory-hotspot span { display: flex; gap: 6px; align-items: baseline; max-width: 0; overflow: hidden; white-space: nowrap; padding: 5px 0; border-left: 2px solid var(--tanga-orange, #D96A2A); background: rgba(7,9,11,.78); font: 400 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: 0; transition: max-width .35s ease, opacity .25s ease, padding .35s ease; }
 .tanga-factory-hotspot span b { color: var(--tanga-orange, #D96A2A); font-weight: 600; }
 .tanga-factory-hotspot:hover span, .tanga-factory-hotspot:focus-visible span { max-width: 260px; opacity: 1; padding: 5px 10px; }
+/* Process-area names show by default, unfolding in process order once the dots land, so the
+   presenter never has to hover to explain them. Hover/focus lifts the label to full strength. */
+.tanga-factory-hotspot span { max-width: 260px; padding: 4px 9px; font-size: 9px; animation: tanga-hotspot-label .5s ease both; animation-delay: calc(2.4s + var(--spot, 0) * 180ms); }
+.tanga-factory-hotspot:hover span, .tanga-factory-hotspot:focus-visible span { background: rgba(7,9,11,.92); font-size: 10px; }
+@keyframes tanga-hotspot-label { from { max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; } to { max-width: 260px; opacity: .92; } }
+@media (prefers-reduced-motion: reduce) { .tanga-factory-hotspot span { animation: none; opacity: .92; } }
 .tanga-factory-hotspot:focus-visible { outline: none; }
 .tanga-factory-hotspot:focus-visible i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tanga-orange, #D96A2A); }
 @media (prefers-reduced-motion: reduce) { .tanga-factory-hotspots { animation: none; opacity: 1; } .tanga-factory-hotspot i::after { animation: none; } }
