@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type CSSProperties} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {cameraEase} from '@/lib/deck/presentation-motion';
@@ -776,7 +776,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
         {/* Cinema-only (CSS): return from a hotspot fly-in to the whole campus. */}
         {!overview && !endUseRoute && <button type="button" className="tanga-factory-cinema-back" onClick={() => { stopPlantTour(); if (overviewRef.current) viewCommand.current?.fitOverview(true); setOverview(true); setOpenRoof(false); overviewRef.current = true; openRoofRef.current = false; viewCommand.current?.fitOverview(true); }}>↺ Whole plant</button>}
         {hotspots.length > 0 && <div className="tanga-factory-hotspots">{hotspots.map(spot => (
-          <button key={spot.id} type="button" className="tanga-factory-hotspot" style={{left: spot.x, top: spot.y}} aria-label={`Fly to ${spot.title}`}
+          <button key={spot.id} type="button" className="tanga-factory-hotspot" style={{left: spot.x, top: spot.y, '--spot': spot.index} as CSSProperties} aria-label={`Fly to ${spot.title}`}
             onPointerEnter={() => { hotspotHoldRef.current = true; }} onPointerLeave={() => { hotspotHoldRef.current = false; }}
             onFocus={() => { hotspotHoldRef.current = true; }} onBlur={() => { hotspotHoldRef.current = false; }}
             onClick={() => { stopPlantTour(); showPlantTourStep(spot.index); setPlantTourComplete(false); window.dispatchEvent(new Event('tanga:manual-exploration')); }}>

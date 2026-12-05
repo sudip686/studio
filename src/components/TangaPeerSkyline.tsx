@@ -16,6 +16,9 @@ const FAR_Z = 46;
 const NEAR_Z = 22;
 // Every other label drops this many px so neighbours never touch.
 const LABEL_STAGGER_PX = 46;
+const RISE_DELAY_S = 0.3;
+const RISE_STAGGER_S = 0.09;
+const RISE_S = 1.1;
 
 /** Peer field as a skyline: one monolith per deposit, height = reported contained graphite. */
 type SkylineRow = ReturnType<typeof graphitePeerRows>[number];
@@ -48,6 +51,10 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
     const rim = new THREE.DirectionalLight(0x7fc8ff, 2.2);
     rim.position.set(-14, 16, -20);
     scene.add(rim);
+    // Low warm key from the viewer's side so monolith faces read as graphite, not voids.
+    const key = new THREE.DirectionalLight(0xffe2c4, 0.9);
+    key.position.set(10, 8, 30);
+    scene.add(key);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 160);
     const disposables: Array<{dispose: () => void}> = [];
@@ -63,19 +70,25 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
       const isTanga = Boolean(project.isTanga);
       const material = new THREE.MeshStandardMaterial(isTanga
         ? {color: 0x3a1d0e, emissive: TANGA_ORANGE, emissiveIntensity: 1.5, metalness: 0.3, roughness: 0.4}
-        : {color: 0x20252a, metalness: 0.85, roughness: 0.3});
+        : {color: 0x46505a, metalness: 0.45, roughness: 0.42});
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.y = height / 2;
       const edgeGeometry = new THREE.EdgesGeometry(geometry);
       const edgeMaterial = new THREE.LineBasicMaterial({color: isTanga ? 0xffa066 : 0xaab4bb, transparent: true, opacity: isTanga ? 0.95 : 0.35, toneMapped: false});
       const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
       edges.position.copy(mesh.position);
+      // Lit cap marks the reported tonnage line on each monolith.
+      const capGeometry = new THREE.PlaneGeometry(WIDTH, WIDTH);
+      const capMaterial = new THREE.MeshBasicMaterial({color: isTanga ? 0xffb27a : 0x9fc4d8, transparent: true, opacity: isTanga ? 0.9 : 0.4, toneMapped: false});
+      const cap = new THREE.Mesh(capGeometry, capMaterial);
+      cap.rotation.x = -Math.PI / 2;
+      cap.position.y = height + 0.005;
       const column = new THREE.Group();
       column.position.x = x;
-      column.add(mesh, edges);
+      column.add(mesh, edges, cap);
       row.add(column);
       columns.push(column);
-      disposables.push(geometry, material, edgeGeometry, edgeMaterial);
+      disposables.push(geometry, material, edgeGeometry, edgeMaterial, capGeometry, capMaterial);
       labelAnchors.push(new THREE.Vector3(x, 0, WIDTH / 2 + 0.5));
       if (isTanga) {
         const glow = new THREE.PointLight(TANGA_ORANGE, 55, 14, 1.6);
@@ -131,6 +144,9 @@ export default function TangaPeerSkyline({focusTanga, onSelect}: {focusTanga: bo
         const baselineIndex = index > tangaIndex ? index - 1 : index;
         const baselineX = (baselineIndex - (rows.length - 2) / 2) * SPACING;
         columns[index].visible = index !== tangaIndex || focusRef.current;
+        // Monoliths rise from the floor in sequence on entry.
+        const rise = reduced ? 1 : THREE.MathUtils.clamp((elapsed - RISE_DELAY_S - index * RISE_STAGGER_S) / RISE_S, 0, 1);
+        columns[index].scale.y = Math.max(0.001, 1 - (1 - rise) ** 3);
         columns[index].position.x = index === tangaIndex ? tangaX : THREE.MathUtils.lerp(baselineX, revealedX, focus);
         anchor.x = columns[index].position.x;
         const element = labelRefs.current[index];

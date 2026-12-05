@@ -13,7 +13,7 @@ const HINT_DELAY_MS = 1000;
 const HINT_END_MS = 4000;
 // Chapters whose controls hint has already played this session (survives Cinema/Inspect remounts).
 const hintedChapters = new Set<string>();
-const TITLE_MIN_PX = 56;
+const TITLE_MIN_PX = 52;
 
 /** Keeps a title on one line by shrinking it toward TITLE_MIN_PX; if even that wraps, it wraps at full size. */
 function fitTitle() {
@@ -90,7 +90,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   const progress = total > 1 ? step / (total - 1) : 0;
   const [sound, setSound] = useState(ambientSoundOn);
   const heroRef = useRef<HTMLDivElement | null>(null);
-  // Publish the hero width so the title can keep a 24px gap from it.
+  // Publish the hero width so the title keeps --cinema-title-gap from it.
   useEffect(() => {
     const element = heroRef.current;
     const root = element?.closest<HTMLElement>('.tanga-deck') ?? document.querySelector<HTMLElement>('.tanga-deck');
