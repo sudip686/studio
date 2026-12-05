@@ -558,7 +558,141 @@ def heavy_vehicle_workshop():
     export("heavy_vehicle_workshop")
 
 
+def flotation_cell():
+    """Rectangular forced-air flotation cell, footprint 12 × 18 (Three.js X × Z), lip at 12.
+    Matches the secondary-train box stand-in; froth launder runs along the -Y (front) side."""
+    p = palette()
+    froth = mat("Graphite froth", srgb(0x3a3f41), 0.15, 0.85)
+    for x in (-4.6, 4.6):
+        for y in (-7.4, 7.4):
+            box("Cell support leg", (0.9, 0.9, 2.2), (x, y, 1.1), p["frame"])
+    box("Cell base frame", (11.6, 17.6, 0.6), (0, 0, 2.4), p["frame"])
+    box("Cell tank", (11.0, 17.0, 9.4), (0, 0, 7.4), p["plant_blue"], bevel=0.12)
+    for y in (-5.7, 0.0, 5.7):
+        box("Tank stiffener", (11.3, 0.35, 9.4), (0, y, 7.4), p["plant_grey"])
+    box("Froth surface", (10.4, 16.4, 0.2), (0, 0, 11.9), froth)
+    box("Lip rim", (11.4, 17.4, 0.3), (0, 0, 12.15), p["plant_grey"])
+    box("Froth launder", (11.4, 1.6, 1.4), (0, -9.3, 11.3), p["steel"], bevel=0.05)
+    pipe("Launder downcomer", (5.0, -9.3, 10.6), (5.0, -9.3, 1.0), 0.45, p["copper"])
+    # Mechanism bridge with motor, drive and air header.
+    box("Mechanism bridge", (12.0, 2.2, 0.6), (0, 0, 13.0), p["frame"])
+    cyl("Drive motor", 1.1, 2.6, (0, 0, 14.6), p["plant_blue"], verts=20)
+    box("Vee-belt guard", (3.2, 1.2, 1.4), (-1.6, 0, 14.0), p["paint"], bevel=0.08)
+    cyl("Shaft standpipe", 0.5, 2.0, (0, 0, 12.4), p["steel"], verts=12)
+    pipe("Air header", (-6.2, 1.4, 13.6), (6.2, 1.4, 13.6), 0.32, p["copper"])
+    pipe("Air drop", (0, 1.4, 13.6), (0, 0.6, 12.6), 0.2, p["copper"])
+    # Operator walkway along the +Y side with handrail.
+    box("Walkway grating", (11.6, 1.8, 0.15), (0, 9.6, 12.2), p["frame"])
+    for i in range(6):
+        box("Walkway rail post", (0.1, 0.1, 1.1), (-5.5 + i * 2.2, 10.4, 12.8), p["rail"])
+    box("Walkway rail", (11.6, 0.08, 0.08), (0, 10.4, 13.35), p["rail"])
+    box("Level probe housing", (0.8, 0.8, 1.2), (4.2, 6.5, 12.9), p["plant_grey"])
+    box("Tailings box", (2.6, 2.6, 3.2), (0, 9.8, 4.2), p["plant_grey"], bevel=0.08)
+    export("flotation_cell")
+
+
+def process_tank():
+    """Agitated process-water tank on a plinth: radius 7, shell 1.5 → 16.5, ladder on the -Y front."""
+    p = palette()
+    cyl("Tank plinth", 7.8, 1.5, (0, 0, 0.75), p["concrete"], verts=48)
+    cyl("Tank shell", 7.0, 15.0, (0, 0, 9.0), p["plant_grey"], verts=48)
+    for z in (5.0, 9.0, 13.0):
+        torus("Shell ring", 7.05, 0.12, (0, 0, z), p["steel"], major_seg=48, minor_seg=6)
+    cyl("Tank roof", 7.2, 0.4, (0, 0, 16.7), p["steel"], verts=48)
+    cyl("Roof cone", 7.0, 1.0, (0, 0, 17.4), p["steel"], verts=48, radius2=1.4)
+    ring_of(20, 7.0, lambda i, a, x, y: box("Roof rail post", (0.1, 0.1, 1.1), (x, y, 17.4), p["rail"]))
+    torus("Roof handrail", 7.0, 0.06, (0, 0, 17.95), p["rail"], major_seg=48, minor_seg=6)
+    box("Agitator bridge", (14.4, 1.4, 0.5), (0, 0, 18.1), p["frame"])
+    cyl("Agitator gearbox", 1.0, 1.6, (0, 0, 19.1), p["plant_blue"], verts=20)
+    box("Agitator motor", (1.2, 1.2, 1.8), (0, 0, 20.6), p["plant_blue"], bevel=0.08)
+    for i in range(13):
+        box("Ladder rung", (1.8, 0.12, 0.12), (0, -7.5, 2.2 + i * 1.2), p["rail"])
+    for x in (-0.9, 0.9):
+        box("Ladder stile", (0.14, 0.14, 15.6), (x, -7.5, 9.6), p["rail"])
+    for i in range(5):
+        torus("Ladder cage hoop", 0.95, 0.05, (0, -8.3, 6.0 + i * 2.4), p["rail"], major_seg=16, minor_seg=4)
+    pipe("Inlet nozzle", (5.0, -5.0, 14.0), (8.6, -8.6, 14.0), 0.35, p["copper"])
+    pipe("Outlet nozzle", (-5.0, -5.0, 2.6), (-8.4, -8.4, 2.6), 0.45, p["copper"])
+    box("Outlet valve", (1.0, 1.0, 1.0), (-8.6, -8.6, 2.6), p["red"])
+    export("process_tank")
+
+
+def transformer():
+    """Oil-filled power transformer on a plinth: 5 × 7 footprint (Three.js X × Z), tank top at 6.2."""
+    p = palette()
+    tank_paint = mat("Transformer grey", srgb(0x7d8a86), 0.35, 0.5)
+    insulator = mat("Porcelain brown", srgb(0x6b3a24), 0.1, 0.3)
+    box("Transformer plinth", (6.0, 8.0, 0.6), (0, 0, 0.3), p["concrete"])
+    box("Transformer tank", (4.0, 5.0, 4.6), (0, 0, 3.0), tank_paint, bevel=0.08)
+    box("Tank cover", (4.3, 5.3, 0.25), (0, 0, 5.4), tank_paint)
+    for side in (-1, 1):
+        for i in range(9):
+            box("Radiator fin", (0.9, 0.08, 3.6), (side * 2.6, -2.0 + i * 0.5, 2.9), tank_paint)
+        pipe("Radiator header", (side * 2.6, -2.2, 4.8), (side * 2.6, 2.2, 4.8), 0.12, tank_paint)
+    cyl("Conservator", 0.55, 3.6, (0, 2.2, 6.6), tank_paint, rot=(0, math.pi / 2, 0), verts=16)
+    for x in (-1.2, 1.2):
+        box("Conservator saddle", (0.2, 0.3, 1.0), (x, 2.2, 5.9), tank_paint)
+    for i in range(3):
+        x = -1.2 + i * 1.2
+        cyl("HV bushing", 0.18, 2.0, (x, -1.0, 6.5), insulator, verts=10)
+        for k in range(4):
+            cyl("Bushing shed", 0.32, 0.08, (x, -1.0, 5.9 + k * 0.4), insulator, verts=12)
+        cyl("LV bushing", 0.12, 0.9, (x, 1.0, 5.95), insulator, verts=8)
+    box("Marshalling box", (1.0, 0.5, 1.2), (1.2, -2.8, 2.2), p["plant_grey"])
+    box("Danger plate", (0.6, 0.04, 0.4), (-1.0, -2.53, 3.6), p["paint"])
+    export("transformer")
+
+
+def shipping_container():
+    """40 ft container stand-in, 8 × 18 footprint (Three.js X × Z) on corner blocks, 5 tall."""
+    p = palette()
+    paint = mat("Container blue", srgb(0x34566b), 0.3, 0.55)
+    box("Container body", (7.6, 17.6, 4.6), (0, 0, 2.7), paint)
+    for i in range(30):
+        y = -8.4 + i * 0.58
+        for side in (-1, 1):
+            box("Corrugation", (0.12, 0.26, 4.3), (side * 3.85, y, 2.7), paint)
+    for i in range(8):
+        box("Roof bow", (7.6, 0.2, 0.1), (0, -7.7 + i * 2.2, 5.05), paint)
+    for x in (-3.75, 3.75):
+        for y in (-8.75, 8.75):
+            box("Corner casting", (0.4, 0.4, 5.0), (x, y, 2.5), p["frame"])
+    for side in (-1, 1):
+        box("Bottom rail", (0.3, 17.6, 0.4), (side * 3.75, 0, 0.4), p["frame"])
+        box("Top rail", (0.3, 17.6, 0.3), (side * 3.75, 0, 4.9), p["frame"])
+    box("Door frame", (7.8, 0.2, 4.8), (0, -8.85, 2.6), p["frame"])
+    for x in (-1.9, 1.9):
+        box("Door leaf", (3.6, 0.1, 4.4), (x, -8.98, 2.6), paint)
+        for dx in (-1.0, 1.0):
+            box("Locking bar", (0.08, 0.12, 4.3), (x + dx, -9.06, 2.6), p["steel"])
+    export("shipping_container")
+
+
+def bulk_bag_stack():
+    """Concentrate bulk bags (FIBC) on pallets, 2 × 2 × 2, ~7 × 7 footprint, ~6 tall."""
+    p = palette()
+    bag = mat("Woven polypropylene", srgb(0xd9d3c3), 0.0, 0.9)
+    strap = mat("Lifting loop", srgb(0x2d5a8c), 0.0, 0.7)
+    pallet = mat("Pallet timber", srgb(0x8a6a44), 0.0, 0.85)
+    for x in (-1.75, 1.75):
+        for y in (-1.75, 1.75):
+            for tier in (0, 1):
+                z0 = tier * 3.0
+                box("Pallet", (3.2, 3.2, 0.3), (x, y, z0 + 0.15), pallet)
+                box("Bulk bag", (3.1, 3.1, 2.4), (x, y, z0 + 1.5), bag, bevel=0.35)
+                for dx, dy in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+                    torus("Lifting loop", 0.22, 0.05, (x + dx * 1.15, y + dy * 1.15, z0 + 2.75), strap,
+                          rot=(math.pi / 2, 0, math.pi / 4 * dx * dy), major_seg=10, minor_seg=4)
+                box("Bag label", (1.2, 0.03, 0.8), (x, y - 1.56, z0 + 1.5), p["plate"])
+    export("bulk_bag_stack")
+
+
 BUILDERS = {
+    "transformer": transformer,
+    "shipping_container": shipping_container,
+    "bulk_bag_stack": bulk_bag_stack,
+    "flotation_cell": flotation_cell,
+    "process_tank": process_tank,
     "admin_lab_building": admin_lab_building,
     "heavy_vehicle_workshop": heavy_vehicle_workshop,
     "rom_feed_station": rom_feed_station,
