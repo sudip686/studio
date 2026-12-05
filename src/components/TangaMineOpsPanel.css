@@ -117,3 +117,16 @@
 .ops-flow{margin:6px 0 0;font-size:11px;line-height:1.35;color:#a89c94}
 .ops-flow b{color:#f4efe6;font-weight:600}
 .ops-answer{max-height:60px}
+.ops-answer{max-height:none;overflow:visible;flex:none}
+/* Short viewports (e.g. a 768 px laptop minus browser chrome): the whole panel
+   scrolls as one column and only the slim action dock stays pinned. */
+@media (max-height:780px){
+  .ops-panel,.tanga-deck.tanga-deck--cinema > .ops-panel{top:76px;bottom:72px;overflow-y:auto;scrollbar-width:thin}
+  .ops-body{flex:none;overflow:visible}
+  .ops-dock{position:sticky;bottom:0;z-index:1;gap:6px;padding:8px 12px 10px}
+  .ops-dock .ops-replay>button{width:32px;height:32px;min-height:32px!important}
+  .ops-chips button{min-height:32px}
+  .ops-ask button{min-height:34px}
+  .ops-ask input{height:34px}
+}
+.ops-legend .belt{background:#5fd0bd}

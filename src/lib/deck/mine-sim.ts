@@ -41,8 +41,8 @@ export type SimConfig = {
 };
 
 export const DEFAULT_SIM_ROADS: Record<SimRoadId, SimRoad> = {
-  oreHaul: {id: 'oreHaul', label: 'R-1 · pits to feed point', lengthM: 1900, speedKmh: 28, headwaySec: 38},
-  wasteHaul: {id: 'wasteHaul', label: 'R-2 · pits to waste landform', lengthM: 1100, speedKmh: 30, headwaySec: 28},
+  oreHaul: {id: 'oreHaul', label: 'R-1 · ore road, pit to feed point', lengthM: 1900, speedKmh: 28, headwaySec: 38},
+  wasteHaul: {id: 'wasteHaul', label: 'R-2 · waste road, pit to landform', lengthM: 1100, speedKmh: 30, headwaySec: 28},
 };
 
 export const DEFAULT_SIM_CONFIG: SimConfig = {
@@ -362,6 +362,6 @@ export const SIM_ASSUMPTIONS = [
   'Fleet size, payload, loading and dump times are placeholders, not site data.',
   'Road lengths follow the generated display corridor, which is not a surveyed alignment.',
   'Roads are modelled as one-truck-at-a-time entry gates; no gradients, rolling resistance or passing bays.',
-  'North pit loads ore to the feed point; south pit loads waste to the landform (50:50 assumed).',
+  'One pit face loads ore for the feed point and the other loads waste for the landform (50:50 assumed); the feed point conveyor runs at an assumed 3.5 m/s.',
   'Results compare scenarios. They are not production, schedule or cost forecasts.',
 ] as const;

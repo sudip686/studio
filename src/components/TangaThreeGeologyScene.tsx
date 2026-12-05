@@ -3544,7 +3544,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         leaveMinePlanView();
         facilityFocused=true;
         setStoryPlaying(false);setMiningBeat(3);
-        // Frame both haul corridors (pit → feed, pit → landform) so the whole truck loop is on screen.
+        // Frame the whole chain (pit → feed point → conveyor → plant, and pit → landform).
         const bounds=new THREE.Box3();
         const routes=opsReplay?.routeBounds();
         if(routes&&!routes.isEmpty())for(const corner of [routes.min,routes.max])bounds.expandByPoint(stage.localToWorld(corner.clone()));
@@ -3553,14 +3553,19 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         if(bounds.isEmpty()){setStatus('Haul replay loading');return;}
         const centre=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
         const span=Math.max(size.x,size.z,420);
-        const direction=new THREE.Vector3(250,230,280).normalize();
-        const distance=span*1.55*Math.max(1,.75/camera.aspect);
-        // Nudge the target right so the circuit sits left of the operations panel.
+        // Look across the pits → plant axis so the long chain runs left-right on a wide screen.
+        const axis=opsReplay?.chainAxis();
+        let side=axis?new THREE.Vector3(-axis.y,0,axis.x):new THREE.Vector3(250,0,280).normalize();
+        if(side.z<0)side=side.negate();
+        const direction=new THREE.Vector3(side.x,1.05,side.z).normalize();
+        const distance=span*1.55*Math.max(1,1.4/camera.aspect);
+        // Nudge the target right so the chain sits left of the operations panel, and lift it clear of the title.
         const right=new THREE.Vector3().crossVectors(direction.clone().negate(),new THREE.Vector3(0,1,0)).normalize();
-        const target=centre.clone().addScaledVector(right,span*.24).add(new THREE.Vector3(0,-span*.08,0));
+        const target=centre.clone().addScaledVector(right,span*.27);
         scheduleCameraTween(target.clone().addScaledVector(direction,distance),target,2.6,42,true);
-        calloutsForProjection=siteOverviewCallouts.filter(item=>item.id==='development-feed'||item.id.startsWith('pit-')||item.id==='facility-waste').map(item=>({...item,occlusion:'xray' as const}));
-        setStatus('Haul circuit · pits, feed point and waste landform');return;
+        // The replay's own labels name each pit, road, the feed point and the plant, so no callouts compete with them.
+        calloutsForProjection=[];
+        setStatus('Mine transport chain · pits, trucks, feed point, conveyor and plant');return;
       }
       if(command.action==='tailingsView'||command.action==='wasteView'||command.action==='campusView'){
         const selected=campusFacilities.filter(f=>command.action==='wasteView'?f.id==='waste':command.action==='tailingsView'?f.id==='tailings':f.id!=='waste');
@@ -5578,18 +5583,72 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
               };
               // Straight terrain-draped corridors: instant and deterministic (the route planner can take minutes).
               const corridor=async(from:Point2,to:Point2)=>drapedLine(from,to,opsHeight);
+              // Rendered ground height from the drawn terrain and pit shells (lowest hit = pit floor, not pre-mine ground).
+              const groundRay=new THREE.Raycaster();
+              const groundAt=(x:number,z:number)=>{
+                groundRay.set(opsStage.localToWorld(new THREE.Vector3(x,20000,z)),new THREE.Vector3(0,-1,0));
+                // The terrain has holes where the pits are; the pit shells fill them.
+                const hits=groundRay.intersectObjects([...terrainMeshes,...pitSurfaces],false);
+                if(!hits.length)return opsHeight(x,z);
+                const lowest=hits.reduce((a,b)=>(b.point.y<a.point.y?b:a));
+                return opsStage.worldToLocal(lowest.point.clone()).y;
+              };
+              // In-pit ramp from a dig point on the pit floor up to the road start, so trucks load inside the pit.
+              const intoPit=(pit:typeof orePit,exit:Point2):THREE.Vector3[]=>{
+                // Dig point: deep inside the pit (far from the crest, where benches bottom out) yet close to
+                // this road's exit. Elongated, curved pits can have their centroid outside the outline.
+                const xs=pit.ring.map(p=>p[0]),zs=pit.ring.map(p=>p[1]);
+                const crestDistance=(p:Point2)=>{let best=Infinity;pit.ring.forEach((a,i)=>{const b=pit.ring[(i+1)%pit.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz));});return best;};
+                let dig:Point2|null=null,digScore=-Infinity;
+                for(let x=Math.min(...xs);x<=Math.max(...xs);x+=25)for(let z=Math.min(...zs);z<=Math.max(...zs);z+=25){
+                  const p:Point2=[x,z];
+                  if(!inside(p,pit.ring))continue;
+                  const score=crestDistance(p)-.25*Math.hypot(p[0]-exit[0],p[1]-exit[1]);
+                  if(score>digScore){dig=p;digScore=score;}
+                }
+                if(!dig)return [];
+                const digY=groundAt(dig[0],dig[1]);
+                const exitY=groundAt(exit[0],exit[1]);
+                const length=Math.hypot(exit[0]-dig[0],exit[1]-dig[1]);
+                const steps=Math.max(2,Math.ceil(length/8));
+                const ramp:THREE.Vector3[]=[];
+                for(let i=0;i<=steps;i++){
+                  const f=i/steps,x=dig[0]+(exit[0]-dig[0])*f,z=dig[1]+(exit[1]-dig[1])*f;
+                  // A steady grade from floor to rim, never below the carved benches.
+                  ramp.push(new THREE.Vector3(x,Math.max(digY+(exitY-digY)*f,groundAt(x,z)),z));
+                }
+                return ramp;
+              };
+              const rampAudit:Record<string,{rampM:number;descentM:number;digBelowGroundM:number}>={};
+              const haulRoad=async(pit:typeof orePit,target:Point2,id:string)=>{
+                const exit=pitExit(pit,target);
+                const ramp=intoPit(pit,exit);
+                if(ramp.length)rampAudit[id]={rampM:Math.round(ramp.slice(1).reduce((sum,point,index)=>sum+point.distanceTo(ramp[index]),0)),descentM:Math.round(ramp[ramp.length-1].y-ramp[0].y),digBelowGroundM:Math.round(opsHeight(ramp[0].x,ramp[0].z)-ramp[0].y)};
+                host.dataset.opsRamps=JSON.stringify(rampAudit);
+                const road=await corridor(exit,target);
+                return ramp.length?[...ramp,...road.slice(1)]:road;
+              };
               host.dataset.opsReplay='building';
               void (async()=>{
                 try{
-                  const oreRoute=generatedOre??await corridor(pitExit(orePit,feedTarget),feedTarget);
+                  const oreRoute=generatedOre??await haulRoad(orePit,feedTarget,'ore');
                   let wasteRoute:THREE.Vector3[]|null=null;
                   if(wasteFacility&&wasteFacility.footprint.length){
                     const n=wasteFacility.footprint.length;
                     const target:Point2=[wasteFacility.footprint.reduce((sum,[px])=>sum+px,0)/n,wasteFacility.footprint.reduce((sum,[,pz])=>sum+pz,0)/n];
-                    wasteRoute=await corridor(pitExit(wastePit,target),target);
+                    wasteRoute=await haulRoad(wastePit,target,'waste');
                   }
                   if(cancelled)return;
-                  const replay=new OpsReplay({oreHaul:oreRoute,wasteHaul:wasteRoute??undefined});
+                  // Feed point → processing plant belt, in the replay's (stage) space, so the full ore chain is shown.
+                  let conveyorPath:THREE.Vector3[]|undefined;
+                  const infrastructure=developmentInfrastructure;
+                  if(infrastructure&&Array.isArray(infrastructure.userData.flow)){
+                    infrastructure.updateMatrixWorld(true);
+                    conveyorPath=(infrastructure.userData.flow as THREE.Vector3[]).map(point=>opsStage.worldToLocal(infrastructure.localToWorld(point.clone())));
+                  }
+                  // Same naming rule as the pit callouts: the more northerly pit (smaller local z) is the North pit.
+                  const pitName=(pit:typeof orePit)=>plannedPits.every(other=>other===pit||pit.centre[1]<=other.centre[1])?'North pit':'South pit';
+                  const replay=new OpsReplay({oreHaul:oreRoute,wasteHaul:wasteRoute??undefined},{},conveyorPath,{oreHaul:pitName(orePit),wasteHaul:pitName(wastePit)});
                   opsStage.add(replay.root);
                   opsReplay=replay;
                   const shared=opsBridgeRef.current;

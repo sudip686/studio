@@ -68,6 +68,40 @@ function ribbon(points: THREE.Vector3[], halfWidth: number, lift: number) {
 type TruckRig = {group: THREE.Group; load: THREE.Mesh; legs: SimLeg[]; cursor: number};
 
 const QUEUE_SPACING_M = 48;
+/** Loading and tipping happen this far in from each road end. */
+const LOAD_POINT_M = 6;
+
+/** Assumed belt speed, m/s; parcels move with the replay clock so pausing and scrubbing stay consistent. */
+const BELT_SPEED_MPS = 3.5;
+const BELT_PARCELS = 40;
+const CONVEYOR_COLOUR = 0x5fd0bd;
+
+/** Camera-facing map label with a constant screen size. */
+function routeLabel(text: string, colour: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640; canvas.height = 112;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = 'rgba(8,10,12,.82)';
+    ctx.beginPath(); ctx.roundRect(4, 4, 632, 104, 16); ctx.fill();
+    ctx.fillStyle = colour; ctx.fillRect(4, 4, 12, 104);
+    ctx.font = '600 46px system-ui, sans-serif'; ctx.fillStyle = '#f4efe6'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 36, 58);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  // Fixed on-screen size: the labels stay readable whether the camera frames one pit or the whole chain.
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: texture, depthTest: false, transparent: true, toneMapped: false, sizeAttenuation: false}));
+  sprite.scale.set(.16, .028, 1);
+  sprite.renderOrder = 20;
+  sprite.name = `Replay route label · ${text}`;
+  return sprite;
+}
+
+/** A point part-way along a route; labels sit off-centre so they clear the site callouts. */
+function along(points: THREE.Vector3[], share: number) {
+  return routePosition(points, polylineLength(points) * share).position.clone();
+}
 
 const COOL = new THREE.Color(0x4fa3c7), WARM = new THREE.Color(0xe5b25a), HOT = new THREE.Color(0xff8a4c);
 
@@ -80,8 +114,14 @@ export class OpsReplay {
   private builtFor: SimResult | null = null;
   private truckTemplate: THREE.Group;
   private mound: THREE.Mesh;
+  private oreLoad = new THREE.MeshStandardMaterial({color: 0x2b3134, roughness: .9, metalness: 0});
+  private wasteLoad = new THREE.MeshStandardMaterial({color: 0x8a6a4a, roughness: 1, metalness: 0});
+  private conveyor: THREE.Vector3[] | null;
+  private conveyorLength = 0;
+  private parcels: THREE.InstancedMesh | null = null;
 
-  constructor(routes: OpsRoutes, shovelRoadStarts: Partial<Record<SimRoadId, THREE.Vector3>> = {}) {
+  /** `conveyor` is the feed-point → processing-plant belt, so the replay shows the whole ore chain. */
+  constructor(routes: OpsRoutes, shovelRoadStarts: Partial<Record<SimRoadId, THREE.Vector3>> = {}, conveyor?: THREE.Vector3[], pitNames: Partial<Record<SimRoadId, string>> = {}) {
     this.root.name = 'Illustrative mine-operations replay · assumed fleet, not a forecast';
     this.root.userData.displayOnly = true;
     this.routes = routes;
@@ -103,6 +143,25 @@ export class OpsReplay {
       if (!start) continue;
       this.root.add(this.buildShovel(start, id === 'oreHaul' ? 'Ore shovel (assumed)' : 'Waste shovel (assumed)'));
     }
+    if (routes.oreHaul && routes.oreHaul.length > 1) this.addLabel(routes.oreHaul, `${pitNames.oreHaul ?? 'Pit'} ore → feed point`, '#e5b25a', .3);
+    if (routes.wasteHaul && routes.wasteHaul.length > 1) this.addLabel(routes.wasteHaul, `${pitNames.wasteHaul ?? 'Pit'} waste → landform`, '#b08a62', .3);
+    this.conveyor = conveyor && conveyor.length > 1 ? conveyor : null;
+    if (this.conveyor) {
+      this.conveyorLength = polylineLength(this.conveyor);
+      const belt = new THREE.Mesh(
+        ribbon(this.conveyor, 6, 3),
+        new THREE.MeshBasicMaterial({color: CONVEYOR_COLOUR, transparent: true, opacity: .85, side: THREE.DoubleSide, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}),
+      );
+      belt.name = 'Replay conveyor · feed point to processing plant (concept)';
+      belt.renderOrder = 6;
+      this.root.add(belt);
+      this.parcels = new THREE.InstancedMesh(new THREE.BoxGeometry(7, 3.2, 9), this.oreLoad, BELT_PARCELS);
+      this.parcels.name = 'Replay conveyor ore parcels (display pacing)';
+      this.parcels.frustumCulled = false;
+      this.root.add(this.parcels);
+      this.addLabel(this.conveyor, 'Conveyor → processing plant', '#5fd0bd', .55);
+      this.addLabel(this.conveyor, 'Processing plant', '#f4efe6', 1);
+    }
     this.truckTemplate = buildHaulTruck();
     this.mound = new THREE.Mesh(
       new THREE.BoxGeometry(4.2, 1.4, 5.4),
@@ -114,10 +173,27 @@ export class OpsReplay {
 
   get routeLengthM() { return this.lengths; }
 
+  /** Pits → plant direction (local XZ), so the camera can lay the chain across a wide screen. */
+  chainAxis(): THREE.Vector2 | null {
+    const starts = (['oreHaul', 'wasteHaul'] as const).map(id => this.routes[id]?.[0]).filter((p): p is THREE.Vector3 => Boolean(p));
+    const end = this.conveyor?.[this.conveyor.length - 1] ?? this.routes.oreHaul?.[this.routes.oreHaul.length - 1];
+    if (!starts.length || !end) return null;
+    const sx = starts.reduce((sum, p) => sum + p.x, 0) / starts.length, sz = starts.reduce((sum, p) => sum + p.z, 0) / starts.length;
+    const axis = new THREE.Vector2(end.x - sx, end.z - sz);
+    return axis.lengthSq() > 1 ? axis.normalize() : null;
+  }
+
+  private addLabel(points: THREE.Vector3[], text: string, colour: string, share = .42) {
+    const label = routeLabel(text, colour);
+    label.position.copy(along(points, share)).add(new THREE.Vector3(0, 30, 0));
+    this.root.add(label);
+  }
+
   /** Local-space bounds of both haul corridors, for framing the whole circuit. */
   routeBounds() {
     const box = new THREE.Box3();
     for (const points of Object.values(this.routes)) for (const point of points ?? []) box.expandByPoint(point);
+    for (const point of this.conveyor ?? []) box.expandByPoint(point);
     return box;
   }
 
@@ -187,20 +263,27 @@ export class OpsReplay {
     return routePosition(points, THREE.MathUtils.clamp(s, 0, length));
   }
 
-  /** Where a truck is, as distance along its road from the shovel end (0) to the dump end (L). */
-  private place(leg: SimLeg, t: number, truck: number): {road: SimRoadId; s: number; loaded: boolean; flip: boolean} | null {
+  /**
+   * Where a truck is, as distance along its road from the shovel end (0) to the dump end (L).
+   * `rank` is the truck's position in its queue (0 = next in line), so a lone waiting
+   * truck sits at the shovel or tip point rather than part-way along the road.
+   */
+  private place(leg: SimLeg, t: number, rank: number): {road: SimRoadId; s: number; loaded: boolean; flip: boolean} | null {
     const road = leg.road ?? (leg.stop === 'shovelWaste' || leg.stop === 'waste' ? 'wasteHaul' : 'oreHaul');
     const length = this.lengths[road] ?? 0;
     const f = leg.t1 > leg.t0 ? THREE.MathUtils.clamp((t - leg.t0) / (leg.t1 - leg.t0), 0, 1) : 1;
-    const slot = (truck % 6) * QUEUE_SPACING_M;
+    // Keep long queues on the first/last third of the road so they read as a line at the stop.
+    const back = Math.min((rank + 1) * QUEUE_SPACING_M, length / 3);
     switch (leg.kind) {
       case 'toShovel': return {road, s: length * (1 - f), loaded: false, flip: true};
       case 'haul': return {road, s: length * f, loaded: true, flip: false};
-      case 'queueShovel': return {road, s: 14 + slot, loaded: false, flip: true};
-      case 'load': return {road, s: 4, loaded: false, flip: true};
-      case 'queueDump': return {road, s: Math.max(0, length - 14 - slot), loaded: true, flip: false};
-      case 'dump': return {road, s: length - 4, loaded: true, flip: false};
-      case 'queueRoad': return {road, s: leg.loaded ? 2 : length - 2, loaded: leg.loaded, flip: !leg.loaded};
+      case 'queueShovel': return {road, s: LOAD_POINT_M + back, loaded: false, flip: true};
+      case 'load': return {road, s: LOAD_POINT_M, loaded: false, flip: true};
+      case 'queueDump': return {road, s: length - LOAD_POINT_M - back, loaded: true, flip: false};
+      case 'dump': return {road, s: length - LOAD_POINT_M, loaded: true, flip: false};
+      case 'queueRoad': return leg.loaded
+        ? {road, s: LOAD_POINT_M + Math.min(rank * QUEUE_SPACING_M, length / 3), loaded: true, flip: false}
+        : {road, s: length - LOAD_POINT_M - Math.min(rank * QUEUE_SPACING_M, length / 3), loaded: false, flip: true};
     }
   }
 
@@ -222,15 +305,30 @@ export class OpsReplay {
     if (!bridge.result) return;
     this.ensure(bridge.result);
     const t = bridge.clockSec;
-    for (let truck = 0; truck < this.rigs.length; truck++) {
-      const rig = this.rigs[truck];
+    const current: (SimLeg | null)[] = this.rigs.map(rig => {
       const legs = rig.legs;
       // Find the last leg that has started. Cursor is reset when the clock wraps.
       if (rig.cursor >= legs.length || (legs[rig.cursor] && legs[rig.cursor].t0 > t)) rig.cursor = 0;
       while (rig.cursor + 1 < legs.length && legs[rig.cursor + 1].t0 <= t) rig.cursor++;
       const leg = legs[rig.cursor];
-      if (!leg || leg.t0 > t) { rig.group.visible = false; continue; }
-      const placed = this.place(leg, Math.min(t, leg.t1), truck);
+      return leg && leg.t0 <= t ? leg : null;
+    });
+    // Queue order: trucks waiting at the same stop line up by arrival time.
+    const ranks = new Map<number, number>();
+    const queues = new Map<string, number[]>();
+    current.forEach((leg, truck) => {
+      if (!leg || !leg.kind.startsWith('queue') || t >= leg.t1) return;
+      const key = `${leg.kind}:${leg.stop}:${leg.road ?? ''}:${leg.loaded}`;
+      queues.set(key, [...(queues.get(key) ?? []), truck]);
+    });
+    for (const members of queues.values()) {
+      [...members].sort((a, b) => current[a]!.t0 - current[b]!.t0).forEach((truck, index) => ranks.set(truck, index));
+    }
+    for (let truck = 0; truck < this.rigs.length; truck++) {
+      const rig = this.rigs[truck];
+      const leg = current[truck];
+      if (!leg) { rig.group.visible = false; continue; }
+      const placed = this.place(leg, Math.min(t, leg.t1), ranks.get(truck) ?? 0);
       const at = placed && this.pointAt(placed.road, placed.s);
       if (!placed || !at) { rig.group.visible = false; continue; }
       rig.group.visible = true;
@@ -239,7 +337,29 @@ export class OpsReplay {
       // Truck model faces +Z; road direction runs shovel -> dump.
       rig.group.rotation.y = Math.atan2(at.direction.x, at.direction.z) + (placed.flip ? Math.PI : 0);
       rig.load.visible = placed.loaded;
+      rig.load.material = placed.road === 'oreHaul' ? this.oreLoad : this.wasteLoad;
     }
+    this.updateConveyor(bridge.result, t, groundYOffset);
+  }
+
+  private parcelMatrix = new THREE.Matrix4();
+  private updateConveyor(result: SimResult, t: number, groundYOffset: number) {
+    if (!this.parcels || !this.conveyor) return;
+    // The belt only runs once the first ore truck has tipped at the feed point.
+    const firstOre = result.legs.find(leg => leg.kind === 'dump' && leg.stop === 'feed');
+    const running = Boolean(firstOre && t >= firstOre.t1);
+    this.parcels.visible = running;
+    if (!running) return;
+    const spacing = this.conveyorLength / BELT_PARCELS;
+    const travelled = (t - firstOre!.t1) * BELT_SPEED_MPS;
+    for (let i = 0; i < BELT_PARCELS; i++) {
+      const s = (i * spacing + travelled) % this.conveyorLength;
+      const at = routePosition(this.conveyor, s);
+      const yaw = Math.atan2(at.direction.x, at.direction.z);
+      this.parcelMatrix.makeRotationY(yaw).setPosition(at.position.x, at.position.y + 4 + groundYOffset, at.position.z);
+      this.parcels.setMatrixAt(i, this.parcelMatrix);
+    }
+    this.parcels.instanceMatrix.needsUpdate = true;
   }
 
   dispose() {
@@ -248,6 +368,10 @@ export class OpsReplay {
         object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach(m => m.dispose());
+      }
+      if (object instanceof THREE.Sprite) {
+        object.material.map?.dispose();
+        object.material.dispose();
       }
     });
     this.root.removeFromParent();
