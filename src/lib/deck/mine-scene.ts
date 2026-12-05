@@ -4,6 +4,7 @@ import {addPlantDetail, batchPlantMeshes, PLANT_PROCESS_STAGES} from './mine-pla
 import {SITE_EARTHWORK_OPACITY} from './stable-materials';
 import {cloneBlenderModel, hideProceduralSurface} from './blender-models';
 import {PIT_BENCH_REALISM,PIT_MAX_VERTICES,PIT_SUBDIVISIONS_LEGACY,PIT_SUBDIVISIONS_REALISM,buildSmoothedDistanceField,shadeBench} from './pit-bench-realism';
+import {createWaterMaterial} from './water-fx';
 
 /** Illustrative industrial campus: 400 × 280 local units, scaled to CONCEPT. */
 export function buildConcentrator(options: {deferPlantDetail?: boolean; processCutaway?: boolean} = {}) {
@@ -441,7 +442,7 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
   basinStrip(crest,innerCrest,earth,'Site water bund crest');
   basinStrip(innerCrest,shore,materials.roof,'Site water exposed liner');
   const pool=new THREE.Shape(shore.map(v=>new THREE.Vector2(v.x,-v.z)));
-  mesh(new THREE.ShapeGeometry(pool),materials.water,0,2.2,0,'Site water / reclaim allowance · illustrative').rotation.x=-Math.PI/2;
+  mesh(new THREE.ShapeGeometry(pool),createWaterMaterial(0x759593),0,2.2,0,'Site water / reclaim allowance · illustrative').rotation.x=-Math.PI/2;
   for(const x of [-246,246]){
     for(let z=-246;z<=246;z+=24)box(.7,5,.7,x,2.5,z,materials.steel,'Perimeter fence post');
     for(const y of [2,4.5])box(.4,.4,492,x,y,0,materials.steel,'Perimeter fence rail');

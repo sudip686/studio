@@ -45,6 +45,7 @@ import TangaTransparency from './TangaTransparency';
 import {loadBlenderModels} from '@/lib/deck/blender-models';
 import {OpsReplay, drapedLine, type OpsBridge} from '@/lib/deck/mine-ops-replay';
 import {placeLabels, type LabelCandidate, type Rect} from '@/lib/labels/declutter';
+import {setWaterTime} from '@/lib/deck/water-fx';
 
 // Keep the detailed factory model and downstream end-use scenes out of the
 // shared geology/drilling client chunk. They are only needed after the viewer
@@ -6643,6 +6644,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         item.trail.instanceMatrix.needsUpdate=true;
       }
       host.dataset.truckVisible=String(Boolean(haulTrucks[0]?.mesh.visible));
+      setWaterTime(clock.getElapsedTime());
       if(opsReplay&&opsBridgeRef.current)opsReplay.update(opsBridgeRef.current,0);
       // Show grade cells only during the pit-concept beat. Site overview and
       // processing shots use the same camera/story state for their own work;

@@ -3,6 +3,7 @@ import {contained, inside, overlaps, rectangle, type CandidatePit, type Point2} 
 import {batchPlantMeshes} from './mine-plant-detail';
 import {buildHaulTruck} from './mine-haulage';
 import {SITE_EARTHWORK_OPACITY} from './stable-materials';
+import {createWaterMaterial} from './water-fx';
 
 type Bounds = {minX:number;maxX:number;minZ:number;maxZ:number};
 type Height = (x:number,z:number)=>number;
@@ -42,8 +43,8 @@ export function buildMineSiteCampus(options:Options) {
     rockSurface:new THREE.MeshStandardMaterial({color:0x7d7467,roughness:.99,metalness:0,side:THREE.DoubleSide,vertexColors:true}),
     beachSurface:new THREE.MeshStandardMaterial({color:0x999487,roughness:.97,metalness:0,side:THREE.DoubleSide,vertexColors:true}),
     linerSurface:new THREE.MeshStandardMaterial({color:0x4b5753,roughness:.94,metalness:0,side:THREE.DoubleSide,vertexColors:true}),
-    water:new THREE.MeshStandardMaterial({color:0x426f70,roughness:.74,metalness:0,side:THREE.DoubleSide}),
-    fresh:new THREE.MeshStandardMaterial({color:0x548388,roughness:.72,metalness:0,side:THREE.DoubleSide}),
+    water:createWaterMaterial(0x426f70),
+    fresh:createWaterMaterial(0x548388),
     steel:new THREE.MeshStandardMaterial({color:0x53636a,roughness:.6,metalness:.35}),
     concrete:new THREE.MeshBasicMaterial({color:0xb1aa96,toneMapped:false}),
     access:new THREE.MeshStandardMaterial({color:0x525552,roughness:.94,side:THREE.DoubleSide}),
