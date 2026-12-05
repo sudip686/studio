@@ -670,6 +670,9 @@ const TERRAIN_TEXTURE_PATHS: Record<AssetQuality, string> = {
 const TERRAIN_PATCH_WIDTH = 7200;
 const TERRAIN_PATCH_DEPTH = 10_400;
 /** Datum joint fill: a dark, desaturated terrain tone that reads as a seam, not a hole. */
+/** Resource section shot: lens and breathing room around the full width of the cut face. */
+const SECTION_SHOT_FOV = 40;
+const SECTION_SHOT_MARGIN = 1.6;
 const TERRAIN_SEAM_COLOR = 0x34402f;
 /** Mine planning: seam fill is dropped within this distance of a pit outline's bounding box. */
 const PIT_SEAM_CLEARANCE_M = 60;
@@ -2500,6 +2503,8 @@ export default function TangaThreeGeologyScene({
   const [sectionPosition,setSectionPosition]=useState(50);
   const [resourceSectionPosition,setResourceSectionPosition]=useState(50);
   const resourceSectionBoundsRef=useRef<[number,number]|null>(null);
+  // Stage-local extent of the displayed resource blocks; frames the section shot on the cut face.
+  const resourceBlockBoxRef=useRef<THREE.Box3|null>(null);
   const [hostOnly,setHostOnly]=useState(false);
   const [exploded,setExploded]=useState(false);
   const explodedRef=useRef(false);explodedRef.current=exploded;
@@ -2721,6 +2726,7 @@ export default function TangaThreeGeologyScene({
     resourceDrillRevealProgressRef.current=0;
     resourceDrillRevealSegmentCountRef.current=0;
     resourceSectionBoundsRef.current=null;
+    resourceBlockBoxRef.current=null;
     setResourceCutoffSummary(null);
     let cancelled = false;
     let siteSceneReady = false;
@@ -3569,7 +3575,22 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         const showSection = command.action === 'revealSection';
         if (mode === 'resource') setResourceSectionEnabled(showSection);
         else setSectionEnabled(showSection);
-        if (showSection) {
+        const blockBox = resourceBlockBoxRef.current;
+        if (showSection && mode === 'resource' && blockBox && !blockBox.isEmpty()) {
+          // Face the cut: the section plane keeps z >= cutZ, so look from the removed side across the
+          // full block width, slightly raised and off-axis so the cut face reads as a solid slice.
+          const [minZ, maxZ] = resourceSectionBoundsRef.current ?? [blockBox.min.z, blockBox.max.z];
+          const cutZ = maxZ - (maxZ - minZ) * detailOptions.current.resourceSectionPosition / 100;
+          const size = blockBox.getSize(new THREE.Vector3());
+          const faceWidth = Math.max(size.x, 200);
+          const fovY = THREE.MathUtils.degToRad(SECTION_SHOT_FOV);
+          const fovX = 2 * Math.atan(Math.tan(fovY / 2) * camera.aspect);
+          const distance = (faceWidth / 2) / Math.tan(fovX / 2) * SECTION_SHOT_MARGIN;
+          const localTarget = new THREE.Vector3((blockBox.min.x + blockBox.max.x) / 2, (blockBox.min.y + blockBox.max.y) / 2, cutZ);
+          const localPosition = localTarget.clone().add(new THREE.Vector3(distance * .24, distance * .3, -distance * .92));
+          stage.updateMatrixWorld(true);
+          scheduleCameraTween(stage.localToWorld(localPosition), stage.localToWorld(localTarget), 1.45, SECTION_SHOT_FOV);
+        } else if (showSection) {
           const sectionTarget = new THREE.Vector3(0, mode === 'resource' ? -160 : -80, -20);
           const sectionPosition = new THREE.Vector3(1380, mode === 'resource' ? 560 : 420, 420);
           scheduleCameraTween(sectionPosition, sectionTarget, 1.45, 44);
@@ -5122,6 +5143,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             minZ=Math.min(minZ,b.z-b.dy/2);maxZ=Math.max(maxZ,b.z+b.dy/2);
           }
           resourceSectionBoundsRef.current=[minZ,maxZ];
+          resourceBlockBoxRef.current=new THREE.Box3(new THREE.Vector3(minX,minY,minZ),new THREE.Vector3(maxX,maxY,maxZ));
           const sizeX=maxX-minX,sizeZ=maxZ-minZ,distance=Math.max(sizeX,sizeZ)*1.5+200;
           cameraShot.target.set((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);
           cameraShot.to.copy(cameraShot.target).add(new THREE.Vector3(distance*.85,distance*.55,distance*.12));
