@@ -677,6 +677,8 @@ const SECTION_SHOT_MARGIN = 1.6;
 /** Surface roads: resample the ground this often along a road, and hold the line this far above it. */
 const ROAD_DRAPE_STEP_M = 8;
 const ROAD_DRAPE_LIFT_M = 4;
+/** Mine-plan aerial perspective: far ridges soften toward a warm haze; near-field pits and plant stay true. */
+const MINE_PLAN_HAZE = {strength: 0.5, color: 0x4a4540, startM: 2400, rangeM: 7000};
 const TERRAIN_SEAM_COLOR = 0x34402f;
 /** Mine planning: seam fill is dropped within this distance of a pit outline's bounding box. */
 const PIT_SEAM_CLEARANCE_M = 60;
@@ -3144,7 +3146,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
     configurePresentationRenderer(renderer, mode);
     // After the chapter renderer defaults, so the post stack's tone mapping and exposure win.
-    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower), mode === 'drillholes' ? {exposure: 1.25, bloomStrength: 0.7, bloomThreshold: 0.55} : {});
+    const postStack = createPostStack(renderer, scene, camera, resolvePostQuality(lowPower), mode === 'drillholes' ? {exposure: 1.25, bloomStrength: 0.7, bloomThreshold: 0.55} : mode === 'mine_planning' ? {haze: MINE_PLAN_HAZE} : {});
     host.dataset.postStack = postStack ? 'high' : 'basic';
     host.dataset.postExposure = String(renderer.toneMappingExposure);
     host.dataset.depthBuffer = 'adaptive-perspective';
