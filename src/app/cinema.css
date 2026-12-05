@@ -322,7 +322,21 @@
 @keyframes tanga-title-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* Hero stat: a hairline separates the number from its basis. */
-.tanga-cinema__hero .tanga-cinema__caption:first-of-type { padding-top: .7em; border-top: 1px solid rgba(230,225,216,.22); }
+.tanga-cinema__hero .tanga-cinema__caption:first-of-type { position: relative; padding-top: .7em; }
+.tanga-cinema__hero .tanga-cinema__caption:first-of-type::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: rgba(230,225,216,.22); transform-origin: right; }
+
+/* Hero entrance, choreographed after the title wipe: number, hairline drawn from the right, basis, tag. */
+.tanga-cinema__hero { animation: none; }
+.tanga-cinema__hero > * { animation: tanga-title-rise .8s cubic-bezier(.2,.7,.1,1) both; }
+.tanga-cinema__hero > .tanga-cinema__number { animation-delay: .3s; }
+.tanga-cinema__hero > .tanga-cinema__caption { animation-delay: .65s; }
+.tanga-cinema__hero > .tanga-cinema__note { animation-delay: .78s; }
+.tanga-cinema__hero > .tanga-cinema__tag { animation-delay: .92s; }
+.tanga-cinema__hero .tanga-cinema__caption:first-of-type::before { animation: tanga-hairline .9s cubic-bezier(.2,.7,.1,1) .55s both; }
+@keyframes tanga-hairline { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .tanga-cinema__hero > *, .tanga-cinema__hero .tanga-cinema__caption:first-of-type::before { animation: none; }
+}
 
 
 @media (prefers-reduced-motion: reduce) {

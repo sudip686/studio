@@ -7,6 +7,7 @@ import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import dynamic from 'next/dynamic';
 import * as THREE from 'three';
+import {DRILLHOLE_DEPTH_SCALE} from '@/lib/deck/drill-display';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import proj4 from 'proj4';
@@ -668,6 +669,10 @@ const TERRAIN_TEXTURE_PATHS: Record<AssetQuality, string> = {
 };
 const TERRAIN_PATCH_WIDTH = 7200;
 const TERRAIN_PATCH_DEPTH = 10_400;
+/** Datum joint fill: a dark, desaturated terrain tone that reads as a seam, not a hole. */
+const TERRAIN_SEAM_COLOR = 0x34402f;
+/** Mine planning: seam fill is dropped within this distance of a pit outline's bounding box. */
+const PIT_SEAM_CLEARANCE_M = 60;
 /** Topography: context terrain fades into the sky over this distance from the patch edge. */
 const TOPOGRAPHY_EDGE_FADE_M = 900;
 /**
@@ -885,22 +890,40 @@ function drillPointFromCoords(coords: [number, number, number]) {
   return localPoint(Number(coords[0]), Number(coords[1]), Number(coords[2] ?? 0));
 }
 
-function drillSurfaceOffsetByHole(segments: DrillSegment[], resources: TangaTerrainResources | null) {
+type DrillRegistration = {
+  /** Per-hole vertical offset; empty because collar RLs are never snapped. */
+  offsets: Map<string, number>;
+  /** Highest source RL per hole: the fixed point for display depth scaling. */
+  collarY: Map<string, number>;
+  /** Display-only depth stretch below each collar (1 = true scale). */
+  depthScale: number;
+};
+
+function drillSurfaceOffsetByHole(segments: DrillSegment[], resources: TangaTerrainResources | null, depthScale = 1): DrillRegistration {
   // Keep the measured/source collar elevation intact. A vertical datum that is
   // not documented by the supplied DTM must not be hidden by surface snapping.
-  void segments;
   void resources;
-  return new Map<string, number>();
+  const collarY = new Map<string, number>();
+  if (depthScale !== 1) {
+    for (const segment of segments) {
+      const top = Math.max(drillPointFromCoords(segment.from).y, drillPointFromCoords(segment.to).y);
+      collarY.set(segment.holeId, Math.max(collarY.get(segment.holeId) ?? -Infinity, top));
+    }
+  }
+  return {offsets: new Map<string, number>(), collarY, depthScale};
 }
 
 function registeredDrillPoint(
   segment: DrillSegment,
   endpoint: 'from' | 'to',
   resources: TangaTerrainResources | null,
-  surfaceOffsets: Map<string, number>
+  registration: DrillRegistration
 ) {
   const point = drillPointFromCoords(segment[endpoint]);
-  point.y += surfaceOffsets.get(segment.holeId) ?? 0;
+  const collar = registration.collarY.get(segment.holeId);
+  // Stretch depth below the collar only; the collar, plan position and interval order are unchanged.
+  if (collar !== undefined) point.y = collar + (point.y - collar) * registration.depthScale;
+  point.y += registration.offsets.get(segment.holeId) ?? 0;
   void resources;
   return point;
 }
@@ -2036,6 +2059,24 @@ const TERRAIN_SLOPE_RAMP = [
   {at: 55, color: new THREE.Color('#c7551b')},
 ];
 
+/** Quiet fill for the joint between elevation sources: shares the terrain's vertices, so it is a marked
+ * seam rather than invented terrain, and it stops the background showing through as black gashes. */
+function createTerrainSeamMesh(terrainGeometry: THREE.BufferGeometry) {
+  const seamIndices = terrainGeometry.userData.seamIndices as number[] | undefined;
+  if (!seamIndices?.length) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', terrainGeometry.getAttribute('position'));
+  geometry.setIndex(seamIndices);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    color: TERRAIN_SEAM_COLOR, side: THREE.DoubleSide, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: 3,
+  }));
+  mesh.name = 'terrain-datum-seam';
+  mesh.renderOrder = 19;
+  mesh.userData.tooltipItems = [{title: 'Elevation source joint', rows: ['Survey and regional terrain meet here with no verified common vertical datum.', 'Shown as a neutral seam, not blended terrain.'], tone: '#8a8d86'}];
+  return mesh;
+}
+
 function createTexturedTerrainPatchGeometry(resources: TangaTerrainResources, mode: GeologyMode, display: TerrainDisplay) {
   // Sample the source surface without projecting millions of vertices. This
   // caps the terrain at 404k triangles (previously 2.87m) across every chapter.
@@ -2056,6 +2097,8 @@ function createTexturedTerrainPatchGeometry(resources: TangaTerrainResources, mo
   let vertexCursor = 0;
   let indexCursor = 0;
   let omittedSourceSeamTriangles=0;
+  // Seam triangles stay out of the terrain surface; they are drawn separately as a marked datum joint.
+  const seamIndices: number[] = [];
 
   for (let row = 0; row <= segmentsY; row += 1) {
     const planeY = (row / segmentsY - 0.5) * depth;
@@ -2135,12 +2178,12 @@ function createTexturedTerrainPatchGeometry(resources: TangaTerrainResources, mo
         indices[indexCursor++] = a;
         indices[indexCursor++] = b;
         indices[indexCursor++] = d;
-      } else omittedSourceSeamTriangles++;
+      } else { omittedSourceSeamTriangles++; seamIndices.push(a, b, d); }
       if (surveyedVertices[b] === surveyedVertices[c] && surveyedVertices[c] === surveyedVertices[d]) {
         indices[indexCursor++] = b;
         indices[indexCursor++] = c;
         indices[indexCursor++] = d;
-      } else omittedSourceSeamTriangles++;
+      } else { omittedSourceSeamTriangles++; seamIndices.push(b, c, d); }
     }
   }
 
@@ -2150,6 +2193,7 @@ function createTexturedTerrainPatchGeometry(resources: TangaTerrainResources, mo
   if (colors) geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.setIndex(new THREE.BufferAttribute(indices.subarray(0, indexCursor), 1));
   geometry.userData.omittedSourceSeamTriangles=omittedSourceSeamTriangles;
+  geometry.userData.seamIndices=seamIndices;
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -4025,8 +4069,22 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             terrainGeometry.dispose();
             throw new Error('Replacement terrain does not cover both pit rims');
           }
+          // The cut keeps original vertex indices (new rim vertices are appended), so the seam fill
+          // carries over, minus any seam triangle near a pit so it can never cover a pit opening.
+          const pitBoxes = (sourcePitSurfaces.length ? sourcePitSurfaces.flatMap(sourcePitSurfaceCutRings) : sitePlan.pits.map(pit => pit.ring))
+            .map(ring => ({minX: Math.min(...ring.map(p => p[0])), maxX: Math.max(...ring.map(p => p[0])), minZ: Math.min(...ring.map(p => p[1])), maxZ: Math.max(...ring.map(p => p[1]))}));
+          const sourcePosition = terrainGeometry.getAttribute('position');
+          const sourceSeams = (terrainGeometry.userData.seamIndices as number[] | undefined) ?? [];
+          const keptSeams: number[] = [];
+          for (let i = 0; i < sourceSeams.length; i += 3) {
+            const tri = sourceSeams.slice(i, i + 3);
+            const cx = tri.reduce((sum, v) => sum + sourcePosition.getX(v), 0) / 3;
+            const cz = tri.reduce((sum, v) => sum + sourcePosition.getZ(v), 0) / 3;
+            if (!pitBoxes.some(box => cx >= box.minX - PIT_SEAM_CLEARANCE_M && cx <= box.maxX + PIT_SEAM_CLEARANCE_M && cz >= box.minZ - PIT_SEAM_CLEARANCE_M && cz <= box.maxZ + PIT_SEAM_CLEARANCE_M)) keptSeams.push(...tri);
+          }
           terrainGeometry.dispose();
           terrainGeometry = cut.geometry;
+          terrainGeometry.userData.seamIndices = keptSeams;
           for (const owner of [processPlant, developmentInfrastructure]) {
             const pad = owner?.userData.conceptPad as ConceptPad | undefined;
             if (pad) gradeConceptPad(terrainGeometry, pad);
@@ -4112,6 +4170,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         texturedTerrain.receiveShadow = true;
         texturedTerrain.renderOrder = 20;
         terrainLayer.add(texturedTerrain);
+        let terrainSeam = createTerrainSeamMesh(terrainGeometry);
+        if (terrainSeam) { tagDeckLayer(terrainSeam, 'terrain'); terrainLayer.add(terrainSeam); }
         if (satelliteTerrainMaterial) {
           void texturePromise.then(sourceTexture => {
             if (cancelled || !sourceTexture) return;
@@ -4144,6 +4204,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
             const previous = texturedTerrain.geometry;
             texturedTerrain.geometry = next;
             previous.dispose();
+            if (terrainSeam) {
+              terrainLayer.remove(terrainSeam);
+              terrainSeam.geometry.dispose();
+              (terrainSeam.material as THREE.Material).dispose();
+            }
+            terrainSeam = createTerrainSeamMesh(next);
+            if (terrainSeam) { tagDeckLayer(terrainSeam, 'terrain'); terrainLayer.add(terrainSeam); }
             host.dataset.terrainDisplay = display;
           };
           updateTerrainDisplayRef.current = display => void updateDisplay(display).catch(error => {
@@ -4569,7 +4636,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
       }
       const shownHoleCount = drillholeCount(shownDrillholes);
       host.dataset.loadedDrillholes = String(shownHoleCount);
-      const drillSurfaceOffsets = drillSurfaceOffsetByHole(shownDrillholes, terrainResources);
+      const drillSurfaceOffsets = drillSurfaceOffsetByHole(shownDrillholes, terrainResources, mode === 'drillholes' ? DRILLHOLE_DEPTH_SCALE : 1);
+      host.dataset.drillDepthScale = String(mode === 'drillholes' ? DRILLHOLE_DEPTH_SCALE : 1);
       if(mode==='drillholes'){
         const ids=[...new Set(shownDrillholes.map(d=>d.holeId))].sort();setJourneyHoles(ids);setJourneyHole(ids.find(id=>id==='TGDD1009')??ids[0]??'');setJourneyReadout('Choose a hole, then play its recorded intervals.');
         const marker=new THREE.Mesh(new THREE.SphereGeometry(7,16,10),new THREE.MeshBasicMaterial({color:0xffe7a0,depthTest:false}));marker.renderOrder=100;marker.visible=false;stage.add(marker);

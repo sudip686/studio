@@ -66,6 +66,7 @@ import {
   ruleIntent,
   stripWakePhrase,
 } from '@/lib/tanga-voice-command';
+import {DRILLHOLE_DEPTH_SCALE} from '@/lib/deck/drill-display';
 
 // MapLibre GL JS v6 ships its worker as an ESM asset. Give Turbopack the
 // emitted same-origin URL explicitly so production and Worker builds do not
@@ -2677,11 +2678,19 @@ export default function TangaDeckWorkbench() {
     });
   }, []);
 
+  // Latest mode for activateMode without widening its dependencies.
+  const activeModeRef = useRef(activeMode);
+  activeModeRef.current = activeMode;
+
   const activateMode = useCallback(async (
     mode: WorkbenchMode,
     overrides: {routeTarget?: RouteTarget; resourceFocus?: ResourceFocus; bearing?: number} = {}
   ) => {
     const nextResourceFocus = overrides.resourceFocus ?? resourceFocus;
+    // The Three scene only reloads when its mode or resource focus changes. Re-activating the chapter
+    // already on screen must not reset the load report, or nothing ever reports ready again and the
+    // static fallback still covers the live scene.
+    const sceneReloads = mode !== activeModeRef.current || nextResourceFocus !== resourceFocus;
 
     if (mode !== 'ranking') {
       setStoryHeroState((current) => current === 'playing' || current === 'error' ? 'dismissed' : current);
@@ -2690,7 +2699,7 @@ export default function TangaDeckWorkbench() {
     if (overrides.resourceFocus) setResourceFocus(overrides.resourceFocus);
     setActiveShotIndex(0);
     setThreeCameraCommand(null);
-    if (mode === 'topography') {
+    if (mode === 'topography' && sceneReloads) {
       setThreeLoadReport({...DEFAULT_THREE_LOAD_REPORT, scene: 'loading', terrain: 'loading', message: 'Loading measured terrain'});
       setStatusText('Three.js loading measured terrain');
     }
@@ -2702,16 +2711,16 @@ export default function TangaDeckWorkbench() {
 
     if (mode === 'resource') {
       setResourceHasBeenShown(true);
-      setThreeLoadReport({...DEFAULT_THREE_LOAD_REPORT, scene: 'loading', terrain: 'loading', message: `Loading ${resourceFocusLabel(nextResourceFocus).toLowerCase()} resource blocks`});
+      if (sceneReloads) setThreeLoadReport({...DEFAULT_THREE_LOAD_REPORT, scene: 'loading', terrain: 'loading', message: `Loading ${resourceFocusLabel(nextResourceFocus).toLowerCase()} resource blocks`});
       setStatusText(`Three.js loading ${resourceFocusLabel(nextResourceFocus).toLowerCase()} resource blocks`);
     }
-    if (mode === 'drillholes' || mode === 'subsurface') {
+    if ((mode === 'drillholes' || mode === 'subsurface') && sceneReloads) {
       setThreeLoadReport({...DEFAULT_THREE_LOAD_REPORT, scene: 'loading', terrain: 'loading', message: 'Loading drillhole volume'});
       setStatusText('Three.js loading drillhole volume');
     }
     if (mode === 'metallurgy') {
       setResourceHasBeenShown(true);
-      setThreeLoadReport({...DEFAULT_THREE_LOAD_REPORT, scene: 'loading', terrain: 'loading', message: 'Loading metallurgy reveal'});
+      if (sceneReloads) setThreeLoadReport({...DEFAULT_THREE_LOAD_REPORT, scene: 'loading', terrain: 'loading', message: 'Loading metallurgy reveal'});
       setStatusText('Animating metallurgy from drillholes to concentrate results');
     }
     if (mode === 'comparison') {
@@ -6115,7 +6124,9 @@ export default function TangaDeckWorkbench() {
           ? `${selectedWorkMilestone.date} · ${selectedWorkMilestone.source}`
           : activeMode === 'accessibility' && routeTarget === 'port'
             ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}`
-            : undefined}
+            : activeMode === 'drillholes'
+              ? `Hole depth drawn ×${DRILLHOLE_DEPTH_SCALE} for legibility`
+              : undefined}
         chapter={STORY_STEPS[activeStoryIndex]}
         onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined}
         next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}

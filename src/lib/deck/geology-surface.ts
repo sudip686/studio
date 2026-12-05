@@ -48,7 +48,8 @@ export function buildGeologySurface(data:GeologySurfaceData, origin:{easting:num
         else {const m=c.clone().lerp(a,.5);triangle(a,b,m,depth+1);triangle(m,b,c,depth+1);}
         return;
       }
-      if(mixedSource)return;
+      // Small triangles across the elevation-source seam still drape (each vertex samples its own
+      // source), matching the terrain's marked seam fill instead of leaving a strip of no map.
       // Clip mapped coverage to the existing terrain patch. Never stretch its
       // imagery or leave map polygons floating beyond the displayed ground.
       let clipped=[a,b,c];
@@ -156,7 +157,10 @@ export function buildGeologyRasterSurface(
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   const index=terrain.getIndex();
-  if(index)geometry.setIndex(index.clone());
+  // The map drape also covers the elevation-source seam triangles the terrain surface leaves out,
+  // so mapped units stay continuous instead of showing the seam fill through them.
+  const seamIndices=terrain.userData.seamIndices as number[]|undefined;
+  if(index)geometry.setIndex(seamIndices?.length?[...Array.from(index.array as ArrayLike<number>),...seamIndices]:index.clone());
   geometry.computeBoundingSphere();
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.wrapS=THREE.ClampToEdgeWrapping;
