@@ -4362,11 +4362,12 @@ export default function TangaDeckWorkbench() {
         id: 'route-endpoint',
         data: [{position: [ROUTE_TARGETS[routeTarget].lon, ROUTE_TARGETS[routeTarget].lat, heightAt(ROUTE_TARGETS[routeTarget].lon, ROUTE_TARGETS[routeTarget].lat) + 70]}],
         getPosition: (item: any) => item.position,
-        getRadius: 2600,
+        // Target ring rather than a solid disc, so the port coastline still reads beneath it.
+        getRadius: 1500,
         radiusUnits: 'meters',
-        getFillColor: routeTarget === 'power' ? [250, 204, 21, 230] : routeTarget === 'rail' ? [168, 85, 247, 230] : [0, 212, 255, 230],
-        getLineColor: [255, 255, 255, 230],
-        lineWidthMinPixels: 2,
+        getFillColor: routeTarget === 'power' ? [250, 204, 21, 60] : routeTarget === 'rail' ? [168, 85, 247, 60] : [94, 234, 212, 60],
+        getLineColor: routeTarget === 'power' ? [250, 204, 21, 245] : routeTarget === 'rail' ? [196, 150, 255, 245] : [94, 234, 212, 250],
+        lineWidthMinPixels: 2.5,
         stroked: true,
         parameters: {depthTest: false} as any,
       }),
@@ -4392,10 +4393,10 @@ export default function TangaDeckWorkbench() {
         id: 'rail-endpoint',
         data: [{position: [ROUTE_TARGETS.rail.lon, ROUTE_TARGETS.rail.lat, heightAt(ROUTE_TARGETS.rail.lon, ROUTE_TARGETS.rail.lat) + 70]}],
         getPosition: (item: any) => item.position,
-        getRadius: 1900,
+        getRadius: 1100,
         radiusUnits: 'meters',
-        getFillColor: [168, 85, 247, 215],
-        getLineColor: [255, 255, 255, 215],
+        getFillColor: [168, 85, 247, 60],
+        getLineColor: [196, 150, 255, 225],
         lineWidthMinPixels: 2,
         stroked: true,
         parameters: {depthTest: false} as any,
@@ -7362,7 +7363,7 @@ export default function TangaDeckWorkbench() {
       </section>
 
       <section key={`title-${activeMode}-${resourceFocus}-${routeTarget}`} className="tanga-deck__title">
-        <span>{MODE_LABELS[activeMode]}</span>
+        {MODE_LABELS[activeMode].toLowerCase() !== String(currentHeadline).toLowerCase() && <span>{MODE_LABELS[activeMode]}</span>}
         <h1>{currentHeadline}</h1>
         <p>{currentSummary}</p>
         <div className="tanga-deck__facts" aria-label="Scene facts">

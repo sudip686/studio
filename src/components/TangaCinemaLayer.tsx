@@ -90,7 +90,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   const progress = total > 1 ? step / (total - 1) : 0;
   const [sound, setSound] = useState(ambientSoundOn);
   const heroRef = useRef<HTMLDivElement | null>(null);
-  // Publish the hero width so the title can keep a 24px gap from it.
+  // Publish the hero width so the title keeps --cinema-title-gap from it.
   useEffect(() => {
     const element = heroRef.current;
     const root = element?.closest<HTMLElement>('.tanga-deck') ?? document.querySelector<HTMLElement>('.tanga-deck');

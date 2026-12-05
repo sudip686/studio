@@ -668,6 +668,8 @@ const TERRAIN_TEXTURE_PATHS: Record<AssetQuality, string> = {
 };
 const TERRAIN_PATCH_WIDTH = 7200;
 const TERRAIN_PATCH_DEPTH = 10_400;
+/** Topography: context terrain fades into the sky over this distance from the patch edge. */
+const TOPOGRAPHY_EDGE_FADE_M = 900;
 /**
  * The flotation lab. Deliberately a single abstract node rather than three
  * scattered ones: the slide is one process — material leaves the ground, goes
@@ -2050,6 +2052,7 @@ function createTexturedTerrainPatchGeometry(resources: TangaTerrainResources, mo
   const indices = new Uint32Array(segmentsX * segmentsY * 6);
   const nearbyContextColor = new THREE.Color('#566451');
   const regionalContextColor = new THREE.Color('#737f83');
+  const topographyEdgeColor = new THREE.Color(SKY_COLOR);
   let vertexCursor = 0;
   let indexCursor = 0;
   let omittedSourceSeamTriangles=0;
@@ -2077,9 +2080,16 @@ function createTexturedTerrainPatchGeometry(resources: TangaTerrainResources, mo
           // legal project boundaries or added geological interpretation.
           const distance = Math.hypot(x, planeY);
           const fade = clamp((distance - 1800) / 5700, 0, 1);
-          colorTarget[colorOffset] = nearbyContextColor.r + (regionalContextColor.r - nearbyContextColor.r) * fade;
-          colorTarget[colorOffset + 1] = nearbyContextColor.g + (regionalContextColor.g - nearbyContextColor.g) * fade;
-          colorTarget[colorOffset + 2] = nearbyContextColor.b + (regionalContextColor.b - nearbyContextColor.b) * fade;
+          // Dissolve the last stretch of the patch into the sky so its rectangular edge never reads as a slab.
+          const edgeDistance = Math.min(width / 2 - Math.abs(x), depth / 2 - Math.abs(planeY));
+          const edge = 1 - clamp(edgeDistance / TOPOGRAPHY_EDGE_FADE_M, 0, 1);
+          const edgeBlend = edge * edge * (3 - 2 * edge);
+          const contextR = nearbyContextColor.r + (regionalContextColor.r - nearbyContextColor.r) * fade;
+          const contextG = nearbyContextColor.g + (regionalContextColor.g - nearbyContextColor.g) * fade;
+          const contextB = nearbyContextColor.b + (regionalContextColor.b - nearbyContextColor.b) * fade;
+          colorTarget[colorOffset] = contextR + (topographyEdgeColor.r - contextR) * edgeBlend;
+          colorTarget[colorOffset + 1] = contextG + (topographyEdgeColor.g - contextG) * edgeBlend;
+          colorTarget[colorOffset + 2] = contextB + (topographyEdgeColor.b - contextB) * edgeBlend;
         } else if (display === 'slope' && sample.slopeDegrees !== null && Number.isFinite(sample.slopeDegrees)) {
           const value = clamp(sample.slopeDegrees, 0, 55);
           let index = 0;
