@@ -409,6 +409,14 @@ export function buildConcentrator(options: {deferPlantDetail?: boolean; processC
     shed('Administration and laboratory',-20,194,75,44,18);
     for(let i=0;i<6;i++)box(9,5,.4,-51+i*12,12,216.3,materials.water,'Administration glazing');
   }
+  // Site support: utility vehicles at the workshop, diesel storage, light towers and the incoming power line.
+  // Each is a Blender model with no procedural stand-in; if the GLB fails to load it is simply absent.
+  placeModel('pickup_truck',-190,.3,232,1.8,Math.PI/2);
+  placeModel('pickup_truck',-124,.3,232,1.8,Math.PI/2+.12);
+  placeModel('fuel_tank',-60,0,140,1,Math.PI/2);
+  placeModel('light_tower',-140,0,100,1.6,.6);
+  placeModel('light_tower',150,0,110,1.6,-.8);
+  for(const x of [-95,-30])placeModel('power_pylon',x,0,-96,1,0);
   if(!placeModel('heavy_vehicle_workshop',-155,0,194)){
     shed('Heavy vehicle workshop and spares',-155,194,115,58,24);
     for(const x of [-192,-155,-118])box(25,18,.4,x,9,223.3,materials.roof,'Workshop roller shutter bay');

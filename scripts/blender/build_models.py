@@ -687,7 +687,130 @@ def bulk_bag_stack():
     export("bulk_bag_stack")
 
 
+
+# ------------------------------------------------------------ site support
+
+def light_tower():
+    """Trailer-mounted light tower: 2.4 × 5.6 footprint, mast raised to ~9.5."""
+    p = palette()
+    box("Tower trailer deck", (2.2, 4.6, 0.3), (0, 0.4, 0.95), p["frame"])
+    box("Generator housing", (1.9, 2.4, 1.5), (0, 1.3, 1.85), p["paint"], bevel=0.06)
+    for i in range(5):
+        box("Louvre", (0.04, 1.8, 0.08), (0.96, 1.3, 1.45 + i * 0.2), p["frame"])
+    for side in (-1, 1):
+        cyl("Trailer wheel", 0.55, 0.3, (side * 1.15, 0.9, 0.55), p["rubber"], rot=(0, math.pi / 2, 0), verts=18)
+        cyl("Wheel hub", 0.22, 0.34, (side * 1.15, 0.9, 0.55), p["steel"], rot=(0, math.pi / 2, 0), verts=10)
+    beam("Drawbar", (0, -1.9, 0.95), (0, -2.9, 0.75), 0.18, p["frame"])
+    cyl("Jockey wheel", 0.2, 0.12, (0, -2.8, 0.2), p["rubber"], rot=(0, math.pi / 2, 0), verts=10)
+    for x, y in ((-1.05, -1.6), (1.05, -1.6), (-1.05, 2.4), (1.05, 2.4)):
+        beam("Outrigger", (x * 0.7, y, 0.9), (x * 1.5, y * 1.05, 0.25), 0.1, p["steel"])
+        box("Outrigger pad", (0.4, 0.4, 0.06), (x * 1.5, y * 1.05, 0.05), p["frame"])
+    cyl("Mast base", 0.2, 0.8, (0, -0.2, 2.1), p["steel"], verts=10)
+    cyl("Mast mid", 0.15, 4.0, (0, -0.2, 4.6), p["steel"], verts=10)
+    cyl("Mast top", 0.1, 4.0, (0, -0.2, 8.4), p["steel"], verts=10)
+    box("Lamp head frame", (2.6, 0.18, 0.18), (0, -0.2, 10.35), p["frame"])
+    for i in range(4):
+        x = -0.95 + i * 0.63
+        box("Floodlight", (0.5, 0.3, 0.4), (x, -0.3, 10.1), p["frame"])
+        box("Lamp lens", (0.4, 0.05, 0.3), (x, -0.5, 10.1), p["lamp"])
+    export("light_tower")
+
+
+def pickup_truck():
+    """Site utility pickup: 2.4 × 6.2 footprint, ~2.4 tall with beacon mast. Front is -Y."""
+    p = palette()
+    white = mat("Site vehicle white", srgb(0xe6e6e0), 0.2, 0.4)
+    stripe = mat("Reflective stripe", srgb(0xd9702a), 0.0, 0.5)
+    box("Chassis", (2.0, 5.8, 0.4), (0, 0, 0.85), p["frame"])
+    box("Lower body", (2.2, 5.6, 0.7), (0, 0, 1.2), white, bevel=0.1)
+    box("Cab", (2.1, 2.4, 1.0), (0, -0.9, 1.95), white, bevel=0.14)
+    box("Windscreen", (1.9, 0.06, 0.7), (0, -2.1, 2.0), p["glass"], rot=(0.35, 0, 0))
+    for side in (-1, 1):
+        box("Side window", (0.05, 1.7, 0.65), (side * 1.06, -0.9, 2.0), p["glass"])
+    box("Rear cab window", (1.7, 0.05, 0.55), (0, 0.32, 2.0), p["glass"])
+    box("Load bed floor", (2.1, 2.5, 0.12), (0, 1.9, 1.45), p["frame"])
+    for side in (-1, 1):
+        box("Bed side", (0.1, 2.5, 0.65), (side * 1.05, 1.9, 1.8), white)
+    box("Tailgate", (2.1, 0.1, 0.65), (0, 3.1, 1.8), white)
+    box("Headboard", (2.1, 0.1, 0.8), (0, 0.65, 1.9), white)
+    box("Bull bar", (1.9, 0.12, 0.7), (0, -2.95, 1.2), p["frame"])
+    box("Door stripe", (2.24, 3.6, 0.14), (0, 0.2, 1.3), stripe)
+    for side in (-1, 1):
+        for y in (-1.9, 1.9):
+            cyl("Wheel", 0.5, 0.36, (side * 1.0, y, 0.5), p["rubber"], rot=(0, math.pi / 2, 0), verts=18)
+            cyl("Wheel hub", 0.24, 0.4, (side * 1.0, y, 0.5), p["steel"], rot=(0, math.pi / 2, 0), verts=10)
+        box("Headlamp", (0.4, 0.08, 0.2), (side * 0.78, -2.84, 1.45), p["lamp"])
+    box("Roof light bar", (1.5, 0.3, 0.12), (0, -0.9, 2.5), p["frame"])
+    box("Beacon", (0.3, 0.3, 0.18), (0.6, -0.9, 2.62), p["red"])
+    beam("Whip mast", (-0.9, 0.5, 1.6), (-0.9, 0.5, 4.0), 0.04, p["steel"])
+    box("Safety flag", (0.5, 0.03, 0.35), (-0.65, 0.5, 3.8), p["paint"])
+    export("pickup_truck")
+
+
+def fuel_tank():
+    """Bunded diesel storage: 8 × 16 footprint, horizontal tank on saddles, ~4.5 tall."""
+    p = palette()
+    tank = mat("Tank white", srgb(0xd9ddd8), 0.3, 0.5)
+    box("Bund floor", (8.0, 16.0, 0.2), (0, 0, 0.1), p["concrete"])
+    for side in (-1, 1):
+        box("Bund wall long", (0.35, 16.0, 1.1), (side * 3.82, 0, 0.7), p["concrete"])
+    for end in (-1, 1):
+        box("Bund wall end", (8.0, 0.35, 1.1), (0, end * 7.82, 0.7), p["concrete"])
+    for y in (-4.5, 4.5):
+        box("Saddle", (3.4, 0.5, 1.0), (0, y, 0.75), p["frame"])
+    cyl("Tank shell", 1.55, 11.0, (0, 0, 2.4), tank, rot=(math.pi / 2, 0, 0), verts=28)
+    for end in (-1, 1):
+        cyl("Tank dome", 1.55, 0.5, (0, end * 5.6, 2.4), tank, rot=(math.pi / 2, 0, 0), verts=28, radius2=1.1)
+    for y in (-3.0, 0.0, 3.0):
+        torus("Tank band", 1.56, 0.06, (0, y, 2.4), p["steel"], rot=(math.pi / 2, 0, 0), major_seg=28, minor_seg=6)
+    cyl("Manway", 0.42, 0.25, (0, 0, 4.1), p["steel"], verts=14)
+    beam("Ladder rail A", (1.5, -4.3, 0.3), (0.5, -4.3, 3.9), 0.06, p["rail"])
+    beam("Ladder rail B", (1.1, -4.3, 0.3), (0.2, -4.3, 3.9), 0.06, p["rail"])
+    for i in range(8):
+        z = 0.7 + i * 0.4
+        box("Ladder rung", (0.5, 0.05, 0.05), (1.05 - i * 0.1, -4.3, z), p["rail"])
+    box("Pump skid", (1.6, 1.2, 0.8), (-2.2, -6.2, 0.6), p["frame"])
+    cyl("Dispenser", 0.3, 1.5, (-2.2, -6.2, 1.5), p["paint"], verts=12)
+    pipe("Transfer pipe", (-1.6, -5.0, 1.0), (-2.2, -6.2, 1.0), 0.07, p["steel"])
+    export("fuel_tank")
+
+
+def power_pylon():
+    """Lattice transmission pylon, 6 × 6 base, ~19 tall, two cross-arms with insulator strings."""
+    p = palette()
+    steel = mat("Galvanised steel", srgb(0x9aa3a6), 0.7, 0.45)
+    glass = mat("Insulator cap", srgb(0x7c9a8c), 0.1, 0.2)
+    legs = [(-2.4, -2.4), (2.4, -2.4), (2.4, 2.4), (-2.4, 2.4)]
+    top = 15.0
+    for lx, ly in legs:
+        beam("Pylon leg", (lx, ly, 0.0), (lx * 0.22, ly * 0.22, top), 0.18, steel)
+        box("Footing", (0.9, 0.9, 0.3), (lx, ly, 0.15), p["concrete"])
+    levels = [0.0, 3.5, 7.0, 10.5, 14.0]
+    for z0, z1 in zip(levels[:-1], levels[1:]):
+        k0, k1 = 1.0 - 0.78 * z0 / top, 1.0 - 0.78 * z1 / top
+        for i, (lx, ly) in enumerate(legs):
+            nx, ny = legs[(i + 1) % 4]
+            beam("Brace", (lx * k0, ly * k0, z0), (nx * k1, ny * k1, z1), 0.07, steel)
+            beam("Brace", (nx * k0, ny * k0, z0), (lx * k1, ly * k1, z1), 0.07, steel)
+            beam("Ring", (lx * k1, ly * k1, z1), (nx * k1, ny * k1, z1), 0.08, steel)
+    for z, span in ((13.2, 5.8), (16.2, 4.2)):
+        beam("Cross-arm", (-span, 0, z), (span, 0, z), 0.2, steel)
+        beam("Arm brace", (-span, 0, z), (0, 0, z + 1.4), 0.07, steel)
+        beam("Arm brace", (span, 0, z), (0, 0, z + 1.4), 0.07, steel)
+        for x in (-span + 0.2, 0.0, span - 0.2):
+            if z > 16 and x == 0.0:
+                continue
+            for k in range(5):
+                cyl("Insulator disc", 0.2, 0.08, (x, 0, z - 0.3 - k * 0.2), glass, verts=10)
+            cyl("Clamp", 0.12, 0.3, (x, 0, z - 1.4), steel, verts=8)
+    beam("Earth-wire mast", (0, 0, top), (0, 0, 19.0), 0.1, steel)
+    export("power_pylon")
+
 BUILDERS = {
+    "light_tower": light_tower,
+    "pickup_truck": pickup_truck,
+    "fuel_tank": fuel_tank,
+    "power_pylon": power_pylon,
     "transformer": transformer,
     "shipping_container": shipping_container,
     "bulk_bag_stack": bulk_bag_stack,

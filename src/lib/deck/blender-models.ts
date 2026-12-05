@@ -7,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
  * Every consumer keeps its procedural stand-in: a missing or failed model
  * simply leaves the original Three.js geometry in place.
  */
-export const BLENDER_MODEL_IDS = ['haul_truck', 'excavator', 'dozer', 'ball_mill', 'cone_crusher', 'thickener', 'filter_press', 'rom_feed_station', 'conveyor_module', 'admin_lab_building', 'heavy_vehicle_workshop', 'flotation_cell', 'process_tank', 'transformer', 'shipping_container', 'bulk_bag_stack'] as const;
+export const BLENDER_MODEL_IDS = ['haul_truck', 'excavator', 'dozer', 'ball_mill', 'cone_crusher', 'thickener', 'filter_press', 'rom_feed_station', 'conveyor_module', 'admin_lab_building', 'heavy_vehicle_workshop', 'flotation_cell', 'process_tank', 'transformer', 'shipping_container', 'bulk_bag_stack', 'light_tower', 'pickup_truck', 'fuel_tank', 'power_pylon'] as const;
 export type BlenderModelId = typeof BLENDER_MODEL_IDS[number];
 
 const MODEL_BASE = '/models/blender';
