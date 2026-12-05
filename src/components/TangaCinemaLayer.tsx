@@ -13,7 +13,7 @@ const HINT_DELAY_MS = 1000;
 const HINT_END_MS = 4000;
 // Chapters whose controls hint has already played this session (survives Cinema/Inspect remounts).
 const hintedChapters = new Set<string>();
-const TITLE_MIN_PX = 56;
+const TITLE_MIN_PX = 52;
 
 /** Keeps a title on one line by shrinking it toward TITLE_MIN_PX; if even that wraps, it wraps at full size. */
 function fitTitle() {
