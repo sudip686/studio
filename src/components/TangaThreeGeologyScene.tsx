@@ -3357,7 +3357,11 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // between the side HUDs. Keep the survey proportions intact with a
         // modest margin around the true mapped bounds.
         const desktop = host.clientWidth >= 1000;
-        const framingMargin = desktop ? host.clientHeight / Math.max(240, host.clientHeight - 330) * 1.08 : 1.34;
+        // The map is a long narrow footprint. A tall reserved-HUD calculation
+        // used to shrink it heavily on desktop. Keep a safe margin for title
+        // and chapter controls while allowing the interpreted footprint to own
+        // more of the clear center between the two side panels.
+        const framingMargin = desktop ? 1.62 : 1.34;
         const halfHeight = Math.max(geologyPlanExtent.z / 2, geologyPlanExtent.x / (camera.aspect * 2)) * framingMargin;
         const distance = Math.min(controls.maxDistance, Math.max(1800, halfHeight / Math.tan(THREE.MathUtils.degToRad(42 / 2))));
         const target = geologyPlanTarget.clone();

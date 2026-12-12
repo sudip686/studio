@@ -1,5 +1,34 @@
 /* Cinema / Inspect mode. Default (Cinema): title + hero number + hairline
    progress only. Inspect (key I) restores the existing panels. Loaded last. */
+.tanga-deck {
+  --tanga-ink: #080c12;
+  --tanga-panel: rgba(16, 28, 41, .94);
+  --tanga-copper: #f47c35;
+  --tanga-mineral: #61dccb;
+  --tanga-paper: #f3f1eb;
+  --tanga-steel: #9baebb;
+  --tanga-panel-edge: rgba(155, 174, 187, .22);
+}
+
+.tanga-deck :is(.tanga-three__hud, .tanga-three__camera-tools, .tanga-three__layers,
+  .tanga-mine-story, .tanga-geology-section, .tanga-peer-benchmark__panel,
+  .tanga-peer-benchmark__narrative, .tanga-logistics-panel) {
+  color: var(--tanga-paper);
+}
+
+.tanga-deck :is(.tanga-three__camera-tools, .tanga-three__layers,
+  .tanga-mine-story, .tanga-geology-section, .tanga-peer-benchmark__panel,
+  .tanga-peer-benchmark__narrative, .tanga-logistics-panel) {
+  border-color: var(--tanga-panel-edge);
+  background-color: var(--tanga-panel);
+  backdrop-filter: blur(14px) saturate(1.14);
+}
+
+.tanga-deck :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--tanga-mineral);
+  outline-offset: 2px;
+}
+
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
