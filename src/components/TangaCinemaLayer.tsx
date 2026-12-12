@@ -89,7 +89,9 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
   /** Chapters with an optional pre-rendered film: adds a Film button and player. */
   film?: CinemaFilm;
 }) {
-  const hero = (shot && CINEMA_HERO[`${mode}/${shot}`]) || CINEMA_HERO[mode];
+  // Keep headline figures tied to the authored view they explain. Repeating a
+  // chapter metric over every camera angle makes changing views feel duplicated.
+  const hero = shot ? CINEMA_HERO[`${mode}/${shot}`] : CINEMA_HERO[mode];
   const progress = total > 1 ? step / (total - 1) : 0;
   const [sound, setSound] = useState(ambientSoundOn);
   const heroRef = useRef<HTMLDivElement | null>(null);
@@ -149,7 +151,7 @@ export default function TangaCinemaLayer({mode, shot, step, total, onInspect, la
     {/* Keyed by chapter so the letterbox eases in on every chapter opening. */}
     <div key={`letterbox-${mode}`} className="tanga-cinema__letterbox" aria-hidden="true"><i/><i/></div>
     {chapter && <p key={`chip-${mode}`} className="tanga-cinema__chapter"><b>{chapter.act}</b><span>/ {String(total).padStart(2, '0')}</span><em>{chapter.label}</em></p>}
-    {next && <button type="button" key={`next-${mode}`} className="tanga-cinema__next" onClick={next.onGo} aria-label={`Next chapter: ${next.label}`}>
+    {next && <button type="button" key={`next-${mode}-${next.act}`} className="tanga-cinema__next" onClick={next.onGo} aria-label={`Next ${next.act.includes('/') ? 'view' : 'chapter'}: ${next.label}`}>
       <small>Next</small><b>{next.act}</b><span>{next.label}</span><i aria-hidden="true">→</i>
     </button>}
     {hero && <div key={`${mode}/${shot ?? ''}`} ref={heroRef} className="tanga-cinema__hero" data-tanga={hero.tanga ? 'true' : undefined}>

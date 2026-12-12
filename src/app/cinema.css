@@ -298,7 +298,7 @@
 .tanga-cinema__chapter b { font-size: 13px; font-weight: 600; color: var(--tanga-orange, #e3874a); }
 .tanga-cinema__chapter em { font-style: normal; padding-left: 10px; border-left: 1px solid rgba(230,225,216,.25); color: rgba(230,225,216,.8); }
 
-.tanga-cinema__next { position: absolute; right: 24px; bottom: calc((4.6vh - 30px) / 2); height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px;
+.tanga-cinema__next { position: absolute; right: var(--cinema-margin, 6vw); bottom: calc(4.6vh + 14px); height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px;
   pointer-events: auto; cursor: pointer; border: 0; background: none; color: rgba(230,225,216,.7);
   font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase;
   opacity: 0; animation: tanga-cinema-fade .8s ease 1.6s forwards; transition: color .2s ease; }

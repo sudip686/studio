@@ -6137,7 +6137,15 @@ export default function TangaDeckWorkbench() {
         chapter={STORY_STEPS[activeStoryIndex]}
         film={CINEMA_FILMS[activeMode]}
         onAct={activeMode === 'comparison' ? actIndex => { const index = STORY_STEPS.findIndex(step => MODE_ACT[step.mode] === STORY_ACTS[actIndex]?.id); if (index >= 0) { setIsAutoplay(false); goToStoryIndex(index); } } : undefined}
-        next={activeStoryIndex < STORY_STEPS.length - 1 ? {...STORY_STEPS[activeStoryIndex + 1], onGo: () => { setIsAutoplay(false); goToStoryIndex(activeStoryIndex + 1); }} : undefined}
+        next={activeShotIndex < activeShots.length - 1
+          ? {
+              act: `${String(activeShotIndex + 2).padStart(2, '0')} / ${String(activeShots.length).padStart(2, '0')}`,
+              label: activeShots[activeShotIndex + 1]?.label ?? 'Next view',
+              onGo: handleManualNext,
+            }
+          : activeStoryIndex < STORY_STEPS.length - 1
+            ? {...STORY_STEPS[activeStoryIndex + 1], onGo: handleManualNext}
+            : undefined}
       />}
       {!isCoverScene && !storyHeroVisible && <TangaCinematicChrome key={`chrome-${activeMode}`} root={stageRef} mode={activeMode} view={`${activeMode}/${activeShotIndex}`}/>}
       <DeckHoverGuide mode={activeMode}/>
