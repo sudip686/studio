@@ -29,6 +29,7 @@
 - [x] Verify the terrain, survey and resource assets.
 - [x] Check cold and repeat drilling readiness in local desktop Chrome. Repeat uses a full page reload.
 - [x] Exercise Cinema, Inspect and Explore in the desktop screenshot matrix.
+- [x] Open and capture all 41 authored camera stops at 1536 × 864. The three detailed mine views were opened by their share links in a separate pass.
 - [ ] Confirm raster completeness on a throttled connection. Chapter readiness can precede the last visible tiles.
 - [ ] Profile drill mesh decoding, GPU upload and first usable interaction in the branch deployment.
 - [ ] Complete the full camera interruption, fullscreen and reduced-motion matrix.
