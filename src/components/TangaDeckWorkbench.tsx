@@ -855,17 +855,19 @@ function storyWaypointIndexForMode(mode: WorkbenchMode) {
 
 // The guided route covers the complete evidence-to-decisions narrative.
 const EXECUTIVE_ROUTE: WorkbenchMode[] = STORY_STEPS.map(step => step.mode);
-// A short investor route through six already authored, evidence-backed views.
-// The route is six 15-second holds; scene loading can extend wall-clock time.
+// A short investor route through eight already authored, evidence-backed views.
+// It includes the development chapters as well as the evidence behind them.
 const EXECUTIVE_HIGHLIGHTS = [
   {mode:'project', shot:'licence'},
   {mode:'drillholes', shot:'intercepts'},
   {mode:'subsurface', shot:'framework'},
   {mode:'resource', shot:'resource'},
   {mode:'ranking', shot:'tanga-enters'},
+  {mode:'mine_planning', shot:'shell'},
+  {mode:'metallurgy', shot:'samples'},
   {mode:'comparison', shot:'decisions'},
 ] as const satisfies ReadonlyArray<{mode:WorkbenchMode; shot:string}>;
-const EXECUTIVE_HIGHLIGHTS_SECONDS = 90;
+const EXECUTIVE_HIGHLIGHTS_SECONDS = 120;
 
 // Authored camera beats. A scene is the narrative chapter; a shot is a
 // deliberate camera/evidence composition inside that chapter. Advancing a
@@ -6781,7 +6783,7 @@ export default function TangaDeckWorkbench() {
                 {isKioskMode ? 'Exit booth' : 'Booth mode'}
               </button>
               <button type="button" className="tanga-deck__executive-tour" onClick={startExecutiveTour} aria-label="Start the complete guided project story" title={`Full guided story · ${Math.floor(EXECUTIVE_STORY_SECONDS / 60)} min ${EXECUTIVE_STORY_SECONDS % 60} sec · 12 chapters`}>Full story · {Math.floor(EXECUTIVE_STORY_SECONDS / 60)}m {EXECUTIVE_STORY_SECONDS % 60}s</button>
-              <button type="button" className="tanga-deck__executive-tour tanga-deck__executive-tour--highlights" onClick={startExecutiveHighlights} aria-label="Start the six scene executive highlights" title="Six authored investor views · about 90 seconds after scenes load">Highlights · 90s</button>
+              <button type="button" className="tanga-deck__executive-tour tanga-deck__executive-tour--highlights" onClick={startExecutiveHighlights} aria-label="Start the eight scene executive highlights" title="Eight authored investor views, including mine planning and metallurgy · about 2 minutes after scenes load">Highlights · 2m</button>
             </div>
           </details>
           <button
@@ -6805,7 +6807,7 @@ export default function TangaDeckWorkbench() {
             aria-label={isExecutiveHighlightsActive ? `Executive highlights: ${EXECUTIVE_HIGHLIGHTS_SECONDS} seconds total` : `Advanced chapter playback timing: ${isExecutiveTour ? TANGA_STORY[activeMode].seconds : autoplaySec} seconds`}
             aria-haspopup="menu"
             aria-expanded={isAutoplayMenuOpen}
-            title={isExecutiveHighlightsActive ? 'Executive highlights use six 15-second authored holds; scene loading can extend total time' : isExecutiveTour ? 'Full story uses authored chapter timings' : `Advanced chapter autoplay timing · ${autoplaySec}s per chapter — click to change`}
+            title={isExecutiveHighlightsActive ? 'Executive highlights use eight 15-second authored holds; scene loading can extend total time' : isExecutiveTour ? 'Full story uses authored chapter timings' : `Advanced chapter autoplay timing · ${autoplaySec}s per chapter — click to change`}
           >
             {isExecutiveHighlightsActive ? `${EXECUTIVE_HIGHLIGHTS_SECONDS}s` : `${isExecutiveTour ? TANGA_STORY[activeMode].seconds : autoplaySec}s`}
           </button>

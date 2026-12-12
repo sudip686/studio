@@ -12,7 +12,6 @@ $browserCli = Join-Path $PSScriptRoot '../node_modules/.bin/agent-browser.cmd'
 $auditSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'audit-presentation-layout.js') -Raw
 $auditEncoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($auditSource))
 $dismissCoachEncoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("document.querySelector('.tanga-deck__coach')?.click()"))
-$openIndexEncoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("document.querySelector('.tanga-deck__pager-count')?.click()"))
 $titles = @(
   'Meet Tanga',
   'Place it on the map',
@@ -59,27 +58,22 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 if ($LASTEXITCODE -ne 0) { throw 'Could not set the browser viewport.' }
 & $browserCli --session $BrowserSession open "$BaseUrl/#project"
 if ($LASTEXITCODE -ne 0) { throw "Could not open $BaseUrl/#project" }
-$navigationReady = $false
-for ($attempt = 0; $attempt -lt 20; $attempt++) {
-  $navigationSnapshot = (& $browserCli --session $BrowserSession snapshot -i) -join "`n"
-  if ($LASTEXITCODE -eq 0 -and $navigationSnapshot.Contains('Jump to a scene')) {
-    $navigationReady = $true
-    break
-  }
+$rootReady = $false
+for ($attempt = 0; $attempt -lt 40; $attempt++) {
+  & $browserCli --session $BrowserSession wait --fn "document.querySelector('.tanga-deck')?.dataset.mode === 'project'" | Out-Null
+  if ($LASTEXITCODE -eq 0) { $rootReady = $true; break }
   Start-Sleep -Milliseconds 500
 }
-if (-not $navigationReady) { throw 'The presentation chapter navigation did not mount.' }
+if (-not $rootReady) { throw 'The project chapter did not mount.' }
 & $browserCli --session $BrowserSession eval -b $dismissCoachEncoded | Out-Null
 
 for ($slideIndex = $First; $slideIndex -le $Last; $slideIndex++) {
   $title = $titles[$slideIndex - 1]
   $mode = $modes[$slideIndex - 1]
   if ($slideIndex -gt 1) {
-    & $browserCli --session $BrowserSession eval -b $openIndexEncoded | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not open the scene index.' }
-    & $browserCli --session $BrowserSession wait --fn "document.querySelectorAll('.tanga-deck__index li button').length >= $slideIndex"
-    if ($LASTEXITCODE -ne 0) { throw "Scene index did not expose chapter $slideIndex ($title)." }
-    $selectStorySource = "document.querySelectorAll('.tanga-deck__index li button')[$($slideIndex - 1)]?.click()"
+    & $browserCli --session $BrowserSession wait --fn "document.querySelectorAll('.tanga-scrubber__tick').length >= $slideIndex"
+    if ($LASTEXITCODE -ne 0) { throw "Story scrubber did not expose chapter $slideIndex ($title)." }
+    $selectStorySource = "document.querySelectorAll('.tanga-scrubber__tick')[$($slideIndex - 1)]?.click()"
     $selectStoryEncoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($selectStorySource))
     & $browserCli --session $BrowserSession eval -b $selectStoryEncoded | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Navigation failed for chapter $slideIndex ($title)." }

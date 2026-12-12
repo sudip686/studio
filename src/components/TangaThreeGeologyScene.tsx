@@ -1937,23 +1937,6 @@ function drillSegmentsForMode(segments: DrillSegment[], mode: GeologyMode) {
 }
 
 
-function addResourceGhost(stage: THREE.Group, mode: GeologyMode) {
-  const ringMaterial = new THREE.MeshBasicMaterial({
-    color: 0xfacc15,
-    transparent: true,
-    opacity: mode === 'resource' ? 0.22 : 0.34,
-    depthWrite: false,
-  });
-
-  [0, 1, 2].forEach((index) => {
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(1110 + index * 120, 2.4, 8, 144), ringMaterial.clone());
-    halo.rotation.x = Math.PI / 2;
-    halo.scale.set(0.42 + index * 0.025, 1, 1.76 - index * 0.08);
-    halo.position.set(0, SURFACE_Y + 20 + index * 7, 0);
-    stage.add(halo);
-  });
-}
-
 function surfaceRise(x: number, y: number) {
   return (
     Math.sin(x * 0.0038 + y * 0.0014) * 36 +
@@ -4307,10 +4290,6 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         throw error;
       }
     };
-
-    if (mode === 'resource') {
-      addResourceGhost(stage, mode);
-    }
 
     const revealItems: SceneRevealItem[] = [];
     let metallurgyRevealQueued = false;
