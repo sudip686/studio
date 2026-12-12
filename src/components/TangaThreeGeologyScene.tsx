@@ -3876,16 +3876,18 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     // geology and grade colours close to their source legend colours.
     const isTerrainView = mode === 'topography';
     const isModelView = mode === 'resource' || mode === 'subsurface';
-    scene.add(new THREE.HemisphereLight(0xf3f7fa, isTerrainView ? 0x5b6253 : 0x303d47, isTerrainView ? 0.98 : isModelView ? 1.26 : 1.04));
+    // Lift the presentation fill so terrain and source geometry retain detail
+    // on average office displays without washing out grade colours.
+    scene.add(new THREE.HemisphereLight(0xf3f7fa, isTerrainView ? 0x626958 : 0x39434a, isTerrainView ? 1.08 : isModelView ? 1.34 : 1.12));
     // Low raking key across the mapped ridges: the land stays dimensional
     // without suggesting a different sun position or changing elevation.
-    const key = new THREE.DirectionalLight(isModelView ? 0xfffbf2 : PRESENTATION_SUN_COLOR, isTerrainView ? 1.7 : mode === 'mine_planning' ? 1.9 : 1.52);
+    const key = new THREE.DirectionalLight(isModelView ? 0xfffbf2 : PRESENTATION_SUN_COLOR, isTerrainView ? 1.8 : mode === 'mine_planning' ? 1.95 : 1.62);
     const [east, north, elevation] = PRESENTATION_SUN;
     key.position.set(east, elevation, -north).multiplyScalar(2400);
     key.castShadow = true;
     // Cool fill from opposite side — keeps shadowed slopes readable without
     // washing out the terrain. No shadow casting on the fill (perf + softness).
-    const fill = new THREE.DirectionalLight(isModelView ? 0xd9e2e8 : isTerrainView ? 0xf4edda : 0xa8c5ff, isTerrainView ? 0.76 : mode === 'mine_planning' ? 0.72 : 0.7);
+    const fill = new THREE.DirectionalLight(isModelView ? 0xd9e2e8 : isTerrainView ? 0xf4edda : 0xa8c5ff, isTerrainView ? 0.82 : mode === 'mine_planning' ? 0.8 : 0.78);
     fill.position.set(-1200, 900, -800);
     scene.add(fill);
     // Rim light behind + above — separates ridges from the dark background.
