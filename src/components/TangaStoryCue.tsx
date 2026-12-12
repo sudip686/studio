@@ -8,7 +8,7 @@ import type {WorkbenchMode} from '@/lib/tanga-voice-command';
 import type {WORK_MILESTONES} from '@/data/tanga-evidence';
 
 type StoryMilestone = (typeof WORK_MILESTONES)[number];
-export default function TangaStoryCue({mode, nextView, viewLabel, viewDetail, viewIndex, viewCount, complete, closingMilestones}: {mode: WorkbenchMode; nextView: string; viewLabel:string; viewDetail?:string; viewIndex:number; viewCount:number; complete:boolean; closingMilestones?: readonly StoryMilestone[]}) {
+export default function TangaStoryCue({mode, nextView, viewLabel, viewDetail, viewIndex, viewCount, complete, closingMilestones, closingQuestions}: {mode: WorkbenchMode; nextView: string; viewLabel:string; viewDetail?:string; viewIndex:number; viewCount:number; complete:boolean; closingMilestones?: readonly StoryMilestone[]; closingQuestions?: readonly {label: string; href: string}[]}) {
   const story = TANGA_STORY[mode];
   const [recapOpen, setRecapOpen] = useState(false);
   const recapLaunch = useRef<HTMLButtonElement>(null);
@@ -38,10 +38,10 @@ export default function TangaStoryCue({mode, nextView, viewLabel, viewDetail, vi
         <span>TANGA<br/>GRAPHITE</span>
       </div>
       <div className="tanga-story-cue__milestones">
-        <strong>PROJECT WORK COMPLETED</strong>
-        <ol>{closingMilestones.map(item => (
-          <li key={item.id} title={item.source}><time>{item.date}</time><span>{item.title}</span></li>
-        ))}</ol>
+        <strong>REVISIT THE EVIDENCE</strong>
+        <ul className="tanga-closing-questions">{closingQuestions?.map(question => (
+          <li key={question.href}><a href={question.href}>{question.label}</a></li>
+        ))}</ul>
         <button ref={recapLaunch} className="tanga-recap-launch" type="button" aria-expanded={recapOpen} aria-controls={recapOpen ? 'tanga-closing-recap' : undefined} onClick={() => setRecapOpen(open => !open)}>Play 15-second recap <ArrowRight size={14} aria-hidden="true"/></button>
       </div>
     </aside>}

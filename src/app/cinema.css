@@ -32,11 +32,39 @@
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame,
+  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-peer-benchmark, .tanga-story-cue:has(.tanga-closing-questions), .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame,
   .tanga-flake, .tanga-kiosk-cue, .tanga-command-palette__scrim,
   .tanga-deck__index-scrim, .tanga-deck__blackout, .tanga-deck__shortcuts,
   .tanga-deck__notes, .tanga-deck__layers, .tanga-deck__inspector, .tanga-deck__disclaimer-overlay
 ) { display: none !important; }
+
+.tanga-deck--cinema[data-mode="project"][data-story-shot="licence"] .tanga-deck__callout-layer {
+  display: none;
+}
+
+@media (min-width: 1051px) {
+  .tanga-deck--cinema[data-mode="ranking"] .tanga-peer-benchmark {
+    inset: 95px 5vw 120px auto !important;
+    width: min(360px, 30vw);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tanga-deck--cinema[data-mode="ranking"] .tanga-peer-benchmark__narrative {
+    display: none;
+  }
+  .tanga-deck--cinema[data-mode="ranking"] .tanga-peer-benchmark__chart {
+    grid-column: 1;
+  }
+  .tanga-deck.tanga-deck--cinema[data-mode="comparison"][data-story-shot="decisions"] .tanga-story-cue:has(.tanga-closing-questions) {
+    inset: 19vh 5vw auto auto;
+    width: min(410px, 36vw);
+  }
+  .tanga-deck--cinema[data-story-shot="decisions"] .tanga-story-cue__milestones {
+    flex: 1;
+  }
+}
+.tanga-deck--cinema[data-story-shot="decisions"] .tanga-fx--beacons {
+  display: none;
+}
 
 .tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
 .tanga-deck--cinema .tanga-deck__title > p,
@@ -601,3 +629,11 @@
 @media (prefers-reduced-motion: reduce) { .tanga-film { animation: none; } }
 /* The film owns the frame: chapter title, hero stat and navigation step aside while it plays. */
 .tanga-deck:has(.tanga-film) :is(.tanga-deck__title, .tanga-scrubber, .tanga-cinema__next, .tanga-cinema__hero, .tanga-cinema__chapter, .tanga-cinema__tools, .tanga-cinema__progress, .tanga-cinema__hint) { visibility: hidden; }
+
+.tanga-deck .tanga-three > .tanga-process-exhibit--factory[hidden],
+.tanga-deck.tanga-deck--cinema .tanga-three > .tanga-process-exhibit--factory[hidden] {
+  display: none !important;
+}
+.tanga-deck--cinema .tanga-three > .tanga-metallurgy-board {
+  display: flex !important;
+}

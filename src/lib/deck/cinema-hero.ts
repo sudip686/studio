@@ -15,7 +15,8 @@ export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
   'ranking/baseline': {caption: '2023 benchmark · ten reported projects'},
   'ranking/tanga-enters': {tanga: true, value: '#5', caption: 'Tanga in this benchmark set'},
   'tanzania/tanga': {value: '72', unit: 'km', caption: 'To Tanga Port'},
-  'topography/relief': {value: '0.66', unit: 'm', caption: 'Source spacing · Aug 2025 aerial DTM'},
+  'topography/relief': {caption: 'Surveyed landform · August 2025 elevation model'},
+  'topography/raking-light': {caption: 'Follow the A–B elevation profile'},
   // Project-stated distance to Tanga Port (same figure as chapter 02). The mapped road geometry is appended at runtime.
   'accessibility/corridor': {value: '72', unit: 'km', caption: 'Project to Tanga Port · project-stated'},
   'drillholes/coverage': {value: '100', caption: 'Diamond holes'},
@@ -25,5 +26,7 @@ export const CINEMA_HERO: Readonly<Record<string, CinemaHero>> = {
   'mine_planning/shell': {value: '2', unit: 'pits', caption: 'RF1 optimized shells', tag: 'Conceptual'},
   // Pit blocks view: the displayed RF1 cells are the >=3% TGC cells inside both optimized shells.
   'mine_planning/pit-blocks': {value: '≥3', unit: '% TGC', caption: 'RF1 ore cells inside both pit shells', tag: 'Conceptual'},
-  'metallurgy/samples': {value: '>97', unit: '% TC', caption: 'Concentrate · all 8 composites', tag: 'Illustrative'},
+  'metallurgy/samples': {caption: 'Connected processing facility', tag: 'Conceptual'},
+  'metallurgy/flotation': {caption: 'Graphite separation inside the flotation cell', tag: 'Illustrative'},
+  'metallurgy/testwork': {value: '>97', unit: '% TC', caption: 'Concentrate · all 8 composites'},
 };

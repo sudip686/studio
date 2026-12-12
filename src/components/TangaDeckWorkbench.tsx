@@ -38,7 +38,6 @@ import TangaHexWipe from './TangaHexWipe';
 import {toggleAmbientSound} from '@/lib/deck/ambient-sound';
 import {REMOTE_CHANNEL, isRemoteCommand} from '@/lib/deck/remote-channel';
 import TangaFlakeFlight from './TangaFlakeFlight';
-import TangaPeerSkyline from './TangaPeerSkyline';
 import TangaGeologyMapStage, {type GeologyUnitSelection} from './TangaGeologyMapStage';
 import {DEVELOPMENT_SITE, type DevelopmentView} from '@/data/tanga-development';
 import {TANGA_STORY, EXECUTIVE_STORY_SECONDS} from '@/data/tanga-story';
@@ -881,15 +880,15 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
   ],
   ranking: [
     {id: 'baseline', label: 'Ten reported projects', detail: 'Start with the published contained-graphite benchmark', view: VIEW_STATES.ranking},
-    {id: 'tanga-enters', label: 'Tanga enters at fifth', detail: 'Insert 7.31 Mt from the Tanga Indicated MRE into the same measure', view: VIEW_STATES.ranking},
+    {id: 'tanga-enters', label: 'Fifth in the historical comparison', detail: 'Compare the 2025 Tanga Indicated estimate with the ten published 2023 benchmark values', view: VIEW_STATES.ranking},
   ],
   tanzania: [
     {id: 'country', label: 'Country overview', detail: 'Place the project within Tanzania and the East African coast', view: VIEW_STATES.tanzania},
-    {id: 'tanga', label: 'Tanga region', detail: 'Push toward the project and coastal corridor', view: {...VIEW_STATES.tanzania, longitude: 38.2, latitude: -5.4, zoom: 6.15, pitch: 42, bearing: -15}},
+    {id: 'tanga', label: 'Tanga region', detail: 'Locate the project inland from the Indian Ocean coast', view: {...VIEW_STATES.tanzania, longitude: 38.2, latitude: -5.4, zoom: 6.15, pitch: 42, bearing: -15}},
   ],
   project: [
     {id: 'licence', label: 'Project overview', detail: 'Frame the provisional project boundary', view: VIEW_STATES.project},
-    {id: 'tested-ground', label: 'Tested ground', detail: 'Close on the boundary and drill coverage', view: {...VIEW_STATES.project, zoom: 13.35, pitch: 54, bearing: 28}},
+    {id: 'tested-ground', label: 'Project terrain', detail: 'Close on the ridge and provisional project boundary', view: {...VIEW_STATES.project, zoom: 13.35, pitch: 54, bearing: 28}},
   ],
   topography: [
     {id: 'relief', label: 'Surveyed land', detail: 'Establish the full measured surface at true vertical scale', threeAction: 'resetView'},
@@ -897,12 +896,12 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
   ],
   accessibility: [
     {id: 'corridor', label: 'Access corridor', detail: 'Project-to-port infrastructure context', view: VIEW_STATES.accessibility},
-    {id: 'coastal-link', label: 'Coastal link', detail: 'Follow the route toward Tanga Port', view: {...VIEW_STATES.accessibility, longitude: 39.02, latitude: -5.02, zoom: 10.3, pitch: 52, bearing: -20}},
+    {id: 'coastal-link', label: 'Coastal link', detail: 'Approach Tanga Port. The project states 72 km. The mapped road has a separate measured distance.', view: {...VIEW_STATES.accessibility, longitude: 39.02, latitude: -5.02, zoom: 10.3, pitch: 52, bearing: -20}},
   ],
   drillholes: [
     {id: 'coverage', label: 'Coverage', detail: 'Full drill pattern along strike', threeAction: 'resetView'},
     {id: 'section', label: 'Section angle', detail: 'Expose depth and drilling geometry', threeAction: 'projectAngle'},
-    {id: 'intercepts', label: 'Assay detail', detail: 'Inspect recorded assay intervals at a closer scale', threeAction: 'zoomIn'},
+    {id: 'intercepts', label: 'Assay detail', detail: 'Read the recorded intervals by TGC grade', threeAction: 'zoomIn'},
   ],
   subsurface: [
     {id: 'plan', label: 'Mapped surface', detail: 'Read the mapped rock units draped over the 3D terrain in a north-up view', threeAction: 'geologyPlan'},
@@ -912,11 +911,13 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
   ],
   resource: [
     {id: 'resource', label: 'Model overview', detail: 'Hold on the reported model and its source legend', threeAction: 'resetView'},
-    {id: 'grade', label: 'Model detail', detail: 'Inspect the displayed block population', threeAction: 'zoomIn'},
+    {id: 'grade', label: 'Model detail', detail: 'Compare estimated blocks with the drill traces that inform the model', threeAction: 'zoomIn'},
     {id: 'section', label: 'Model section', detail: 'Open a vertical slice through the source blocks and terrain', threeAction: 'revealSection'},
   ],
   metallurgy: [
-    {id: 'samples', label: 'Metallurgy overview', detail: 'Carbon, recovery and flake-size evidence', threeAction: 'resetView'},
+    {id: 'samples', label: 'Connected processing plant', detail: 'Start above the conceptual facility that receives material from the pits'},
+    {id: 'flotation', label: 'Inside flotation', detail: 'Open the roof to see how flotation separates graphite from the waste stream'},
+    {id: 'testwork', label: 'Laboratory testwork', detail: 'Read concentrate carbon, recovery and flake size as separate results'},
   ],
   mine_planning: [
     {id: 'shell', label: 'Mine-plan overview', detail: 'Read the proposed site in its natural terrain setting', threeAction: 'siteOblique'},
@@ -932,11 +933,18 @@ const STORY_SHOTS: Record<WorkbenchMode, StoryShot[]> = {
     {id:'ops-sim',label:'Run a day at the pits',detail:'Watch an assumed truck fleet haul ore to the feed point and waste to the landform for one simulated day. Change the fleet to see where queues form.',threeAction:'opsOverview'},
   ],
   comparison: [
-    {id: 'site', label: 'From mine site to coast', detail: 'Reorient above the Tanga project before following the connection to the port.', view: VIEW_STATES.comparison},
+    {id: 'site', label: 'Return to the surveyed ridge', detail: 'Return to the landscape where the project story began.', view: VIEW_STATES.comparison},
     {id: 'port-link', label: 'Project to Tanga Port', detail: 'The 72 km project-to-port connection is shown as an illustrative arc.', view: {longitude: (PROJECT_CENTER.lon + ROUTE_TARGETS.port.lon) / 2, latitude: (PROJECT_CENTER.lat + ROUTE_TARGETS.port.lat) / 2, zoom: 8.2, pitch: 30, bearing: -8}},
     {id: 'decisions', label: 'Next study decisions', detail: 'Revisit drill coverage, flotation testwork or the proposed site layout.', view: VIEW_STATES.tanzania},
   ],
 };
+
+const MINE_TOUR_DWELL: Readonly<Record<string, number>> = {shell: 10, 'pit-blocks': 12, feed: 13, plant: 10};
+const CLOSING_QUESTIONS = [
+  {mode: 'resource', shot: 'section', label: 'How was the resource estimated?'},
+  {mode: 'metallurgy', shot: 'testwork', label: 'What did flotation testing show?'},
+  {mode: 'mine_planning', shot: 'shell', label: 'What remains conceptual?'},
+] as const;
 
 // ── Three-act story structure — gives the deck a narrative arc so every
 // scene visibly advances toward the investment case. ─────────────────────
@@ -1257,6 +1265,7 @@ const SENTINEL_MAP_STYLE = {
   version: 8,
   projection: {type: 'globe'},
   sources: {
+    ...BASE_MAP_STYLE.sources,
     s2cloudless: {
       type: 'raster',
       tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/{z}/{y}/{x}.jpg'],
@@ -1266,7 +1275,7 @@ const SENTINEL_MAP_STYLE = {
     },
   },
   layers: [
-    {id: 's2-background', type: 'background', paint: {'background-color': '#050a14'}},
+    ...BASE_MAP_STYLE.layers,
     {
       id: 's2-imagery',
       type: 'raster',
@@ -3403,12 +3412,12 @@ export default function TangaDeckWorkbench() {
   // the DeckGL elevated project mesh over a lightweight globe basemap.
   const mapStyle = useMemo(() => {
     if (activeMode === 'ranking') return PEER_MAP_STYLE;
-    if (activeMode === 'accessibility' && !isExploreMode) return ACCESS_MAP_STYLE;
+    if (activeMode === 'accessibility') return ACCESS_MAP_STYLE;
     // Wide regional / closing views get the clean uniform Sentinel-2 mosaic;
     // the zoomed-in project scenes keep Esri sub-metre imagery.
     if (activeMode === 'tanzania' || activeMode === 'comparison') return SENTINEL_MAP_STYLE;
     return BASE_MAP_STYLE;
-  }, [activeMode, isExploreMode]);
+  }, [activeMode]);
   const disableNativeTerrain = useCallback((event: any) => {
     const map = event?.target;
     if (!map?.setTerrain) return;
@@ -4457,18 +4466,18 @@ export default function TangaDeckWorkbench() {
     ].filter(Boolean) as any[];
   }, [activeMode, activeRoutePath, contextReady, graphiteRows, heightAt, isExploreMode, labels, localContextMode, roadFeatures, roadPaths, routeInfo, routeProfile.distanceLabel, routeProfile.durationLabel, routeTarget, activePeerKey, reliefRaster, tangaRankingInserted, utilitiesVisible, vegetation, villages]);
 
-  const currentSummary = activeMode === 'work_completed' && !isExploreMode
+  const currentSummary = activeMode === 'work_completed'
     ? 'Survey, drilling, resource estimation and testwork are separate milestones in the evidence base.'
     : activeMode === 'comparison' && !isExploreMode
       ? 'A closing view of the evidence assembled and the decisions that would strengthen the next study stage.'
       : modeSummary(activeMode, routeTarget, resourceFocus, tangaRankingInserted);
   const selectedWorkMilestone = WORK_MILESTONES.find(item => item.id === selectedMilestoneId) ?? WORK_MILESTONES[0];
-  const currentHeadline = activeMode === 'work_completed' && !isExploreMode
+  const currentHeadline = activeMode === 'work_completed'
     ? isInspectMode ? 'Work completed' : selectedWorkMilestone.title
     : activeMode === 'comparison' && !isExploreMode
       ? 'Evidence to decisions'
       : modeHeadline(activeMode, resourceFocus, tangaRankingInserted);
-  const currentFacts = activeMode === 'work_completed' && !isExploreMode
+  const currentFacts = activeMode === 'work_completed'
     ? [{label: 'Drilling', value: '100 diamond holes'}, {label: 'Terrain', value: '2025 aerial survey'}, {label: 'Studies', value: 'MRE + testwork'}]
     : activeMode === 'comparison' && !isExploreMode
       ? [{label: 'Assembled', value: 'Field evidence'}, {label: 'Interpret', value: 'Geology + model'}, {label: 'Next', value: 'Validation'}]
@@ -5124,7 +5133,7 @@ export default function TangaDeckWorkbench() {
     const targetAct = MODE_ACT[targetStep.mode];
     const crossesAct = source === 'story' && !isExploreMode && targetAct !== MODE_ACT[activeMode];
     setActCard(crossesAct && !prefersReducedMotion() ? STORY_ACTS.find(act => act.id === targetAct) ?? null : null);
-    if (targetStep.mode === 'work_completed') setSelectedMilestoneId('drilling');
+    if (targetStep.mode === 'work_completed' && source === 'story') setSelectedMilestoneId('drilling');
     const defaults = storyStepDefaults(targetStep.mode);
     setActiveShotIndex(0);
     setGeologySectionShown(false);
@@ -5163,8 +5172,7 @@ export default function TangaDeckWorkbench() {
   useEffect(() => {
     const changed = previousCinemaModeRef.current !== isCinemaMode;
     previousCinemaModeRef.current = isCinemaMode;
-    const needsPanelFraming = activeMode === 'subsurface'
-      || (activeMode === 'mine_planning' && activeShots[activeShotIndex]?.id === 'shell');
+    const needsPanelFraming = activeMode === 'mine_planning' && activeShots[activeShotIndex]?.id === 'shell';
     if (changed && needsPanelFraming) applyStoryShot(activeMode, activeShotIndex);
   }, [activeMode, activeShotIndex, activeShots, applyStoryShot, isCinemaMode]);
 
@@ -5462,8 +5470,11 @@ export default function TangaDeckWorkbench() {
       goToStoryIndex(nextStoryIndex);
       return;
     }
-    if (activeShotIndex < activeShots.length - 1) {
-      applyStoryShot(activeMode, activeShotIndex + 1);
+    const nextShot = activeShots.findIndex((shot, index) =>
+      index > activeShotIndex && (activeMode !== 'mine_planning' || shot.id in MINE_TOUR_DWELL),
+    );
+    if (nextShot >= 0) {
+      applyStoryShot(activeMode, nextShot);
       return;
     }
     const routeIndex = EXECUTIVE_ROUTE.indexOf(activeMode);
@@ -5475,7 +5486,7 @@ export default function TangaDeckWorkbench() {
     }
     const nextIndex = STORY_STEPS.findIndex((step) => step.mode === nextMode);
     goToStoryIndex(nextIndex);
-  }, [activeMode, activeShotIndex, activeShots.length, applyStoryShot, cancelKioskLoop, goToStoryIndex, highlightStopIndex, isExecutiveHighlightsActive]);
+  }, [activeMode, activeShotIndex, activeShots, applyStoryShot, cancelKioskLoop, goToStoryIndex, highlightStopIndex, isExecutiveHighlightsActive]);
 
   const startExecutiveTour = useCallback(() => {
     const firstIndex = STORY_STEPS.findIndex((step) => step.mode === EXECUTIVE_ROUTE[0]);
@@ -5596,7 +5607,9 @@ export default function TangaDeckWorkbench() {
   const transitionCardCount = nextChapterMode && INFO_BEFORE[nextChapterMode] ? 1 : 0;
   const shotDwellSec = isExecutiveHighlightsActive
     ? EXECUTIVE_HIGHLIGHTS_SECONDS / EXECUTIVE_HIGHLIGHTS.length
-    : (isExecutiveTour ? TANGA_STORY[activeMode].seconds : autoplaySec) / Math.max(1, activeShots.length + (isExecutiveTour ? 0 : transitionCardCount));
+    : isExecutiveTour && activeMode === 'mine_planning'
+      ? MINE_TOUR_DWELL[activeShot?.id ?? ''] ?? 10
+      : (isExecutiveTour ? TANGA_STORY[activeMode].seconds : autoplaySec) / Math.max(1, activeShots.length + (isExecutiveTour ? 0 : transitionCardCount));
   const [isAutoplayMenuOpen, setIsAutoplayMenuOpen] = useState(false);
   useEffect(() => {
     if (!isCommandPaletteOpen) {
@@ -5787,7 +5800,7 @@ export default function TangaDeckWorkbench() {
     if (isExploreMode) {
       setExploreMode(false); setLayersOpen(false);
       setIsAutoplay(false); setIsExecutiveTour(false);
-      applyStoryShot(activeMode, activeShotIndex);
+      if (activeMode !== 'subsurface') applyStoryShot(activeMode, activeShotIndex);
     }
   }, [isExploreMode, applyStoryShot, activeMode, activeShotIndex]);
   // The I shortcut: Cinema <-> Inspect, and out of chapter inspection.
@@ -6082,7 +6095,7 @@ export default function TangaDeckWorkbench() {
         storyHeroVisible && 'tanga-deck--story-hero-active',
         activeMode === 'ranking' && isExploreMode && 'tanga-deck--ranking',
         activeMode === 'comparison' && isExploreMode && 'tanga-deck--comparison',
-        activeMode === 'work_completed' && !isExploreMode && 'tanga-deck--work-completed-story',
+        activeMode === 'work_completed' && 'tanga-deck--work-completed-story',
         activeMode === 'comparison' && !isExploreMode && 'tanga-deck--decision-story',
         isKioskMode && 'tanga-deck--kiosk',
         isLayersOpen && 'tanga-deck--layers-open',
@@ -6099,6 +6112,7 @@ export default function TangaDeckWorkbench() {
       data-kiosk-exploring={isKioskExploring || undefined}
       data-map-state={mapStageState}
       data-map-first-idle-ms={threeVisible ? undefined : mapFirstIdleMs ?? undefined}
+      data-story-shot={activeShot?.id}
       data-three-state={threeLoadReport.scene}
       data-three-load-ms={threeLoadReport.elapsedMs ?? undefined}
       onWheelCapture={() => { setIsAutoplay(false); setIsExecutiveTour(false); }}
@@ -6117,9 +6131,8 @@ export default function TangaDeckWorkbench() {
       }}
       data-testid="tanga-deck-workbench"
     >
-      {activeMode === 'comparison' && isLastStory && !isExploreMode && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
+      {((activeMode === 'project' && activeShotIndex === 0 && isCinemaMode) || (activeMode === 'comparison' && activeShotIndex !== 1)) && !isExploreMode && !isCoverScene && !storyHeroVisible && <img className="tanga-closing-photo" src="/presentation-assets/tanga-survey-figure-3-aerial.jpg" alt="Survey aerial looking from Tanga hills toward more open lowlands"/>}
       {!isCoverScene && !storyHeroVisible && <TangaScrubber steps={SCRUBBER_STEPS} acts={SCRUBBER_ACTS} active={activeStoryIndex} onSelect={index => { setIsAutoplay(false); goToStoryIndex(index); }}/>}
-      {isCinemaMode && activeMode === 'ranking' && <TangaPeerSkyline focusTanga={tangaRankingInserted} onSelect={row => { setIsAutoplay(false); setIsExecutiveTour(false); setIsInspectMode(true); if (!row.isTanga) selectPeerProject(row); }}/>}
       {isCinemaMode && <TangaCinemaLayer
         mode={activeMode}
         shot={activeShot?.id}
@@ -6131,10 +6144,12 @@ export default function TangaDeckWorkbench() {
         onBookend={activeMode === 'comparison' && isLastStory ? () => setIsBookendOpen(true) : undefined}
         heroNote={activeMode === 'work_completed'
           ? `${selectedWorkMilestone.date} · ${selectedWorkMilestone.source}`
+          : activeMode === 'project' && activeShotIndex === 0
+            ? 'Sakariya Mines and Minerals · Survey aerial'
           : activeMode === 'accessibility' && routeTarget === 'port'
             ? `Mapped road ${routeProfile.distanceLabel} · ${routeProfile.source === 'osrm' ? 'road geometry' : 'indicative route'}`
             : activeMode === 'drillholes'
-              ? `Hole depth drawn ×${DRILLHOLE_DEPTH_SCALE} for legibility`
+              ? `Drillholes shown at ${DRILLHOLE_DEPTH_SCALE}× vertical scale`
               : undefined}
         chapter={STORY_STEPS[activeStoryIndex]}
         film={CINEMA_FILMS[activeMode]}
@@ -6208,6 +6223,7 @@ export default function TangaDeckWorkbench() {
           key={`${threeMode}:${threeSceneRevision}`}
           visible={threeVisible}
           mode={threeMode}
+          metallurgyShot={activeMode === 'metallurgy' ? activeShot?.id : undefined}
           resourceFocus={resourceFocus}
           rotationKey={0}
           cameraDropKey={0}
@@ -6255,10 +6271,10 @@ export default function TangaDeckWorkbench() {
         </figure>
       )}
 
-      {!threeVisible && !isCoverScene && mapLoadState === 'error' && STATIC_MAP_FALLBACKS[activeMode] && (
+      {!threeVisible && !isCoverScene && mapLoadState !== 'ready' && activeMode !== 'work_completed' && STATIC_MAP_FALLBACKS[activeMode] && (
         <figure className={`tanga-deck__static-map-fallback is-${STATIC_MAP_FALLBACKS[activeMode]!.fit ?? 'contain'}`} aria-label={`${MODE_LABELS[activeMode]} static map reference`} aria-live="polite">
           <img src={STATIC_MAP_FALLBACKS[activeMode]!.src} alt={STATIC_MAP_FALLBACKS[activeMode]!.alt} />
-          <figcaption>{STATIC_MAP_FALLBACKS[activeMode]!.note} <span>·</span> The interactive map is retrying</figcaption>
+          <figcaption>{STATIC_MAP_FALLBACKS[activeMode]!.note} <span>·</span> {mapLoadState === 'error' ? 'The interactive map is retrying' : 'Preparing the interactive map'}</figcaption>
         </figure>
       )}
 
@@ -7420,7 +7436,7 @@ export default function TangaDeckWorkbench() {
           // authored shot but deliberately preserves the chosen layer state.
           setIsAutoplay(false);
           setIsExecutiveTour(false);
-          if (returningToStory) applyStoryShot(activeMode,activeShotIndex);
+          if (returningToStory && activeMode !== 'subsurface') applyStoryShot(activeMode,activeShotIndex);
         }}/>
       {opsSimSlide && !isExploreMode && <TangaMineOpsPanel bridge={opsBridgeRef.current} />}
       {!isExploreMode && !opsSimSlide && !(activeMode === 'subsurface' && activeShotIndex < 3) && <TangaChapterStoryPanel
@@ -7490,13 +7506,14 @@ export default function TangaDeckWorkbench() {
         sceneMotionPaused={sceneMotionPaused}
         onToggleSceneMotion={() => setSceneMotionPaused(value => !value)}
       />}
-      {activeMode === 'work_completed' && !isExploreMode && !isCoverScene && !storyHeroVisible && <TangaMilestoneStage milestoneId={selectedMilestoneId} onSelect={id => {
+      {activeMode === 'work_completed' && !isCoverScene && !storyHeroVisible && <TangaMilestoneStage milestoneId={selectedMilestoneId} onSelect={id => {
         setIsAutoplay(false);setIsExecutiveTour(false);
         applyStoryShot('work_completed', STORY_SHOTS.work_completed.findIndex(shot => shot.id === id));
       }}/>}
       {activeMode === 'ranking' && !isExploreMode && !isCoverScene && !storyHeroVisible && <TangaPeerBenchmark selected={selectedPeerProject} onSelect={selectPeerProject} onResetView={() => {setSelectedPeerProject(null);flyTo('ranking');}} revealed={tangaRankingInserted} onReveal={() => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(1);}} onReset={() => {setIsAutoplay(false);setIsExecutiveTour(false);setActiveShotIndex(0);}}/>}
       {!isExploreMode && activeMode === 'subsurface' && activeShotIndex < 3 && <TangaGeologyMapStage legendMount={geologyLegendMount} step={activeShotIndex} ready={threeLoadReport.scene === 'ready'} selectedUnit={selectedGeologyUnit} onSelectUnit={setSelectedGeologyUnit} hiddenUnits={hiddenGeologyUnits} onToggleUnit={toggleMappedGeologyUnit} onStage={index=>{setIsAutoplay(false);setIsExecutiveTour(false);applyStoryShot('subsurface',index);}} onAdvance={() => {setIsAutoplay(false);setIsExecutiveTour(false);applyStoryShot('subsurface', activeShotIndex + 1);}}/>}
-      {!isExploreMode && !isCoverScene && !storyHeroVisible && <TangaStoryCue mode={activeMode} viewLabel={activeShot?.label ?? MODE_LABELS[activeMode]} viewDetail={activeShot?.detail} viewIndex={activeShotIndex} viewCount={activeShots.length} nextView={activeShots[activeShotIndex + 1]?.label ?? STORY_STEPS[activeStoryIndex + 1]?.label ?? 'Story complete'} complete={isLastStory} closingMilestones={activeMode==='comparison'&&isLastStory?WORK_MILESTONES:undefined}/>}
+      {!isExploreMode && !isCoverScene && !storyHeroVisible && <TangaStoryCue mode={activeMode} viewLabel={activeShot?.label ?? MODE_LABELS[activeMode]} viewDetail={activeShot?.detail} viewIndex={activeShotIndex} viewCount={activeShots.length} nextView={activeShots[activeShotIndex + 1]?.label ?? STORY_STEPS[activeStoryIndex + 1]?.label ?? 'Story complete'} complete={isLastStory} closingMilestones={activeMode==='comparison'&&isLastStory?WORK_MILESTONES:undefined}
+        closingQuestions={CLOSING_QUESTIONS.map(({mode, shot, label}) => ({label, href: shot === STORY_SHOTS[mode][0].id ? '#' + mode : '?view=' + shot + '&v=1#' + mode}))}/>}
       {closingArcScreen && <svg className="tanga-closing-route" aria-hidden="true">
         {activeShotIndex === 1 && <>
         <path className="tanga-closing-route__glow" d={closingArcScreen.path}/>

@@ -3141,13 +3141,55 @@ body.tanga-body:has(.tanga-deck) { min-width:0; }
 
 .tanga-deck .tanga-closing-photo {
   position: absolute;
-  z-index: 20;
+  z-index: 5;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(.5);
+  filter: brightness(.78);
   pointer-events: none;
+}
+.tanga-closing-questions {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.tanga-closing-questions a {
+  display: block;
+  padding: 6px 8px;
+  color: #def5f1;
+  border: 1px solid #9ddbd638;
+  border-radius: 5px;
+}
+.tanga-closing-questions a:hover,
+.tanga-closing-questions a:focus-visible {
+  background: #19343a;
+  border-color: #7fe2dc;
+}
+.tanga-story-cue__milestones .tanga-closing-questions li {
+  display: block;
+  font-size: 12px;
+}
+.tanga-story-cue__milestones .tanga-closing-questions a {
+  padding: 10px 12px;
+}
+.tanga-deck[data-mode="work_completed"]:not(.tanga-deck--present) .tanga-milestone-stage {
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+}
+.tanga-deck[data-mode="work_completed"]:not(.tanga-deck--present) .tanga-milestone-stage__caption {
+  bottom: max(18vh, 115px);
+}
+.tanga-deck[data-mode="work_completed"]:not(.tanga-deck--present) .tanga-milestone-stage__tag {
+  top: auto;
+  bottom: max(14vh, 80px);
 }
 .tanga-section-locator__extent {
   position: relative;
