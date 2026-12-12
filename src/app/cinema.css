@@ -637,3 +637,6 @@
 .tanga-deck--cinema .tanga-three > .tanga-metallurgy-board {
   display: flex !important;
 }
+.tanga-deck.tanga-deck--cinema:has(.tanga-metallurgy-board) .tanga-deck__title {
+  display: none !important;
+}
