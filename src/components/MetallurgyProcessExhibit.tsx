@@ -40,7 +40,7 @@ type FactoryRecoveryView = {position: [number, number, number]; target: [number,
 const END_USE_BACKGROUND = '#aab9b7';
 
 /** Conceptual connected plant tour. Laboratory measurements stay in the evidence board. */
-export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: boolean; onToggle: () => void}) {
+export default function MetallurgyProcessExhibit({paused, onToggle, authoredShot}: {paused: boolean; onToggle: () => void; authoredShot?: string}) {
   const host = useRef<HTMLDivElement>(null);
   const viewCommand = useRef<ViewCommand | null>(null);
   const recoveryViewRef = useRef<FactoryRecoveryView | null>(null);
@@ -48,6 +48,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
   const [stage, setStage] = useState<ProcessId>('feed');
   const [openRoof, setOpenRoof] = useState(false);
   const [overview, setOverview] = useState(true);
+  const [blueprint, setBlueprint] = useState(false);
   const [sample, setSample] = useState(0);
   const coarseFractionRef = useRef(Number.parseFloat(MET_GROUPS[0].coarse) / 100);
   coarseFractionRef.current = Number.parseFloat(MET_GROUPS[sample]?.coarse ?? '50') / 100;
@@ -582,7 +583,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
           dirty = true;
         }
         controls.update();
-        const wantBlueprint = plant.visible && element.closest('.tanga-deck--cinema') !== null;
+        const wantBlueprint = plant.visible && element.closest('[data-lighting="blueprint"]') !== null;
         if (wantBlueprint !== blueprintOn) applyBlueprint(wantBlueprint);
         if (blueprintOn) {
           // Other code paths reset the sky and ground; hold the blueprint ground each frame.
@@ -603,7 +604,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
             camera.position.sub(controls.target).applyAxisAngle(METALLURGY_DRIFT_AXIS, Math.sin(driftClock * .07) * METALLURGY_DRIFT_YAW * driftWeight).add(controls.target);
             camera.lookAt(controls.target);
           }
-          publishHotspots(blueprintOn && plant.visible && !tween);
+          publishHotspots(plant.visible && !tween && element.closest('.tanga-deck--cinema') !== null);
           if (blueprintOn && postStack) postStack.render(elapsed); else renderer.render(scene, camera);
           if (restore) { camera.position.copy(restore); camera.lookAt(controls.target); }
           dirty = false;
@@ -746,11 +747,26 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
     setOverview(true); setOpenRoof(false); overviewRef.current = true; openRoofRef.current = false;
     window.dispatchEvent(new Event('tanga:manual-exploration'));
   }
+  useEffect(() => {
+    if (!authoredShot) return;
+    stopPlantTour();
+    setShowEvidence(authoredShot === 'testwork');
+    if (authoredShot === 'flotation') {
+      showPlantTourStep(PROCESS.findIndex(item => item.id === 'flotation'));
+    } else if (authoredShot === 'samples') {
+      overviewRef.current = true;
+      openRoofRef.current = false;
+      setOverview(true);
+      setOpenRoof(false);
+      viewCommand.current?.fitOverview(true);
+    }
+  }, [authoredShot]);
+
   // Keep the scene host mounted while reading evidence. Its render loop sleeps
   // when hidden, and the same renderer/camera resumes on return.
   return <>
     {showEvidence && <MetallurgyEvidenceBoard selected={sample} onSelect={setSample} onEquipment={() => setShowEvidence(false)} onBack={() => setShowEvidence(false)} />}
-    <section className="tanga-process-exhibit tanga-process-exhibit--factory" aria-label={endUseRoute ? 'Illustrative downstream graphite end-use pathways' : 'Conceptual graphite processing facility'} data-inspection={endUseRoute ?? 'factory'} style={showEvidence ? {display: 'none'} : undefined}>
+    <section className="tanga-process-exhibit tanga-process-exhibit--factory" aria-label={endUseRoute ? 'Illustrative downstream graphite end-use pathways' : 'Conceptual graphite processing facility'} data-inspection={endUseRoute ?? 'factory'} data-lighting={blueprint ? 'blueprint' : 'daylight'} hidden={showEvidence}>
     <header className="tanga-factory-header">
       <div><small>{endUseRoute ? 'DOWNSTREAM USE · ILLUSTRATIVE PATHWAY' : 'PROCESSING CONCEPT · ILLUSTRATIVE 3D FACILITY'}</small><h2>{endUseRoute ? 'From graphite concentrate to end use.' : 'One connected process. Five areas to inspect.'}</h2></div>
       <div className="tanga-process-actions">
@@ -759,6 +775,7 @@ export default function MetallurgyProcessExhibit({paused, onToggle}: {paused: bo
           <button type="button" disabled={fullStoryActive} onClick={playEndUseJourney}>{fullStoryActive ? 'Full story · playing' : journeyComplete ? 'Replay pathway' : journeyActive ? 'Journey playing' : 'Play pathway'}</button>
         </> : <>
           <button type="button" aria-label="Reset camera to whole-plant overview" title="Reset camera to whole-plant overview" onClick={() => { stopPlantTour(); if (overviewRef.current) viewCommand.current?.fitOverview(true); setOverview(true); setOpenRoof(false); overviewRef.current = true; openRoofRef.current = false; window.dispatchEvent(new Event('tanga:manual-exploration')); }}>Whole plant</button>
+          <button type="button" aria-pressed={blueprint} onClick={() => setBlueprint(value => !value)}>Blueprint lighting</button>
           {!overview && <button type="button" onClick={() => { stopPlantTour(); setOverview(false); overviewRef.current = false; frameRoofToggle(); window.dispatchEvent(new Event('tanga:manual-exploration')); }}> {openRoof ? 'Close selected roof' : 'Open selected roof'}</button>}
           <button type="button" className="tanga-factory-tour-button" disabled={reduceMotion} title={reduceMotion ? 'Use the five stage buttons and end-use controls to explore without camera motion.' : 'Play the 30-second plant tour, then continue through the illustrative 30-second EV-anode pathway.'} aria-pressed={plantTourActive || fullStoryActive} onClick={() => plantTourActive ? stopPlantTour() : startPlantTour(true)}>{plantTourActive ? 'Stop story' : plantTourComplete ? 'Replay full story' : reduceMotion ? 'Story · reduced motion' : 'Play full story'}</button>
         </>}

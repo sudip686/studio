@@ -1,13 +1,70 @@
 /* Cinema / Inspect mode. Default (Cinema): title + hero number + hairline
    progress only. Inspect (key I) restores the existing panels. Loaded last. */
+.tanga-deck {
+  --tanga-ink: #080c12;
+  --tanga-panel: rgba(16, 28, 41, .94);
+  --tanga-copper: #f47c35;
+  --tanga-mineral: #61dccb;
+  --tanga-paper: #f3f1eb;
+  --tanga-steel: #9baebb;
+  --tanga-panel-edge: rgba(155, 174, 187, .22);
+}
+
+.tanga-deck :is(.tanga-three__hud, .tanga-three__camera-tools, .tanga-three__layers,
+  .tanga-mine-story, .tanga-geology-section, .tanga-peer-benchmark__panel,
+  .tanga-peer-benchmark__narrative, .tanga-logistics-panel) {
+  color: var(--tanga-paper);
+}
+
+.tanga-deck :is(.tanga-three__camera-tools, .tanga-three__layers,
+  .tanga-mine-story, .tanga-geology-section, .tanga-peer-benchmark__panel,
+  .tanga-peer-benchmark__narrative, .tanga-logistics-panel) {
+  border-color: var(--tanga-panel-edge);
+  background-color: var(--tanga-panel);
+  backdrop-filter: blur(14px) saturate(1.14);
+}
+
+.tanga-deck :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--tanga-mineral);
+  outline-offset: 2px;
+}
+
 .tanga-deck--cinema > *:not(
   .tanga-deck__deck-stage, .tanga-three, .tanga-deck__shade, .tanga-starfield,
   .tanga-deck__scene-flash, .tanga-story-hero, .tanga-deck__title,
-  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame,
+  .tanga-cinema, .tanga-skyline, .tanga-scrubber, .tanga-hexwipe, .tanga-milestone-stage, .tanga-peer-benchmark, .tanga-story-cue:has(.tanga-closing-questions), .tanga-deck__static-scene-fallback, .tanga-deck__static-map-fallback, .tanga-cinematic-frame, .tanga-closing-photo, .hud-frame,
   .tanga-flake, .tanga-kiosk-cue, .tanga-command-palette__scrim,
   .tanga-deck__index-scrim, .tanga-deck__blackout, .tanga-deck__shortcuts,
   .tanga-deck__notes, .tanga-deck__layers, .tanga-deck__inspector, .tanga-deck__disclaimer-overlay
 ) { display: none !important; }
+
+.tanga-deck--cinema[data-mode="project"][data-story-shot="licence"] .tanga-deck__callout-layer {
+  display: none;
+}
+
+@media (min-width: 1051px) {
+  .tanga-deck--cinema[data-mode="ranking"] .tanga-peer-benchmark {
+    inset: 95px 5vw 120px auto !important;
+    width: min(360px, 30vw);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tanga-deck--cinema[data-mode="ranking"] .tanga-peer-benchmark__narrative {
+    display: none;
+  }
+  .tanga-deck--cinema[data-mode="ranking"] .tanga-peer-benchmark__chart {
+    grid-column: 1;
+  }
+  .tanga-deck.tanga-deck--cinema[data-mode="comparison"][data-story-shot="decisions"] .tanga-story-cue:has(.tanga-closing-questions) {
+    inset: 19vh 5vw auto auto;
+    width: min(410px, 36vw);
+  }
+  .tanga-deck--cinema[data-story-shot="decisions"] .tanga-story-cue__milestones {
+    flex: 1;
+  }
+}
+.tanga-deck--cinema[data-story-shot="decisions"] .tanga-fx--beacons {
+  display: none;
+}
 
 .tanga-deck--cinema .tanga-three > *:not(.tanga-three__canvas, .tanga-process-exhibit) { display: none !important; }
 .tanga-deck--cinema .tanga-deck__title > p,
@@ -250,7 +307,7 @@
   display: flex !important; flex-direction: column !important; gap: 8px !important;
   width: min(252px, calc(100vw - 48px)) !important; box-sizing: border-box;
 }
-.tanga-deck[data-mode='subsurface']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { top: 150px !important; bottom: auto !important; }
+.tanga-deck[data-mode='subsurface']:not(.tanga-deck--cinema) .tanga-three .tanga-three__nav-cluster.tanga-three__nav-cluster.tanga-three__nav-cluster { top: 164px !important; bottom: auto !important; }
 .tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster > * { flex-shrink: 0; min-width: 0; max-width: 100%; }
 .tanga-deck:not(.tanga-deck--cinema) .tanga-three__nav-cluster .tanga-surface-control {
   position: static !important; inset: auto !important; width: auto !important; max-width: 100%; margin: 0 !important; box-sizing: border-box; z-index: auto;
@@ -298,7 +355,7 @@
 .tanga-cinema__chapter b { font-size: 13px; font-weight: 600; color: var(--tanga-orange, #e3874a); }
 .tanga-cinema__chapter em { font-style: normal; padding-left: 10px; border-left: 1px solid rgba(230,225,216,.25); color: rgba(230,225,216,.8); }
 
-.tanga-cinema__next { position: absolute; right: 24px; bottom: calc((4.6vh - 30px) / 2); height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px;
+.tanga-cinema__next { position: absolute; right: var(--cinema-margin, 6vw); bottom: calc(4.6vh + 14px); height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px;
   pointer-events: auto; cursor: pointer; border: 0; background: none; color: rgba(230,225,216,.7);
   font: 400 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase;
   opacity: 0; animation: tanga-cinema-fade .8s ease 1.6s forwards; transition: color .2s ease; }
@@ -474,6 +531,92 @@
 .tanga-skyline__label :is(span, strong) { text-shadow: 0 0 10px rgba(7,9,11,.95), 0 0 3px rgba(7,9,11,.95), 0 1px 2px rgba(7,9,11,.9); }
 .tanga-skyline__label:not([data-tanga='true']) span { opacity: .9; }
 
+/* Desktop story safe areas: keep chapter typography and controls on a shared grid while
+   preserving the full-bleed scene. The lower title stays compact enough to leave the
+   geological model, pits and process plant readable behind it. */
+@media (min-width: 1000px) {
+  .tanga-deck.tanga-deck--cinema {
+    --cinema-margin: clamp(40px, 5vw, 76px);
+    --cinema-bottom: clamp(76px, 10vh, 104px);
+    --cinema-title-gap: clamp(36px, 4vw, 58px);
+  }
+  .tanga-deck.tanga-deck--cinema .tanga-deck__title {
+    width: min(52vw, 720px, calc(100vw - 2 * var(--cinema-margin) - var(--cinema-hero-w, 0px) - var(--cinema-title-gap))) !important;
+    max-width: min(52vw, 720px, calc(100vw - 2 * var(--cinema-margin) - var(--cinema-hero-w, 0px) - var(--cinema-title-gap))) !important;
+  }
+  .tanga-deck.tanga-deck--cinema .tanga-deck__title h1 {
+    font-size: clamp(34px, 3.2vw, 48px) !important;
+    line-height: 1.02 !important;
+    letter-spacing: -.035em !important;
+  }
+  .tanga-deck.tanga-deck--cinema .tanga-cinema__hero { max-width: min(340px, 25vw); }
+  .tanga-deck.tanga-deck--cinema .tanga-cinema__hero .tanga-cinema__number { font-size: clamp(34px, 4vw, 58px); }
+  .tanga-deck.tanga-deck--cinema .tanga-cinema__tools { right: var(--cinema-margin); }
+}
+
+/* Metallurgy's facility occupies the lower two-thirds of the stage. Place its chapter
+   name in the quiet upper-left grid band so the title does not cover process buildings. */
+@media (min-width: 1000px) {
+  .tanga-deck.tanga-deck--cinema[data-mode='metallurgy'] > .tanga-deck__title {
+    top: calc(4.6vh + 48px) !important;
+    bottom: auto !important;
+    width: min(52vw, 720px) !important;
+    max-width: min(52vw, 720px) !important;
+  }
+  .tanga-deck.tanga-deck--cinema[data-mode='metallurgy'] > .tanga-deck__title::before {
+    inset: -24px -60px -28px calc(-1 * var(--cinema-margin));
+    background: linear-gradient(90deg, rgba(7, 9, 11, .76), rgba(7, 9, 11, .26) 58%, transparent 100%);
+  }
+}
+
+/* A consistent keyboard focus treatment for the presentation HUD. */
+.tanga-deck :is(.tanga-cinema__inspect, .tanga-cinema__next, .tanga-cinema-return,
+  .tanga-evidence-trigger, .tanga-scrubber__tick, .tanga-story-panel button,
+  .tanga-three__nav-cluster button, .tanga-deck__pager button):focus-visible {
+  outline: 2px solid rgba(255, 220, 168, .92) !important;
+  outline-offset: 3px !important;
+}
+
+/* Explore keeps its camera and data tools reachable inside the viewport. */
+@media (min-width: 1000px) {
+  .tanga-deck:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-deck__voice-dock {
+    box-sizing: border-box;
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+    padding-right: 30px;
+  }
+  .tanga-deck:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-deck__tool-row {
+    min-width: 0;
+    max-width: min(520px, calc(100vw - 80px));
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .tanga-deck[data-mode='mine_planning']:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-mine-story {
+    top: 164px;
+    right: 24px;
+    bottom: 156px;
+    left: auto;
+    width: min(300px, calc(100vw - 360px));
+    max-height: calc(100svh - 320px);
+  }
+  .tanga-deck[data-mode='resource']:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-three__grade-legend {
+    top: auto !important;
+    right: 24px !important;
+    bottom: 156px !important;
+    left: auto !important;
+    width: min(280px, calc(100vw - 360px)) !important;
+    max-height: min(200px, calc(100svh - 360px)) !important;
+  }
+  .tanga-deck[data-mode='ranking']:not(.tanga-deck--cinema) .tanga-peer-benchmark__narrative {
+    position: relative !important;
+    top: 28px !important;
+  }
+}
+
+/* The cross-section launcher takes the geology evidence rail's right-hand slot. */
+.tanga-deck:has(.tanga-cross-launch) .tanga-deck__insight-panel { display: none !important; }
+.tanga-deck[data-mode='subsurface']:not(.tanga-deck--present):not(.tanga-deck--cinema) .tanga-geology-section { display: none !important; }
+
 /* Film overlay: a pre-rendered clip over the Cinema stage. */
 .tanga-film { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; padding: 7vh 6vw; background: rgba(7,9,11,.9); animation: tanga-cinema-in .5s ease both; }
 .tanga-film__frame { margin: 0; width: min(100%, 1180px); display: grid; gap: 12px; }
@@ -486,3 +629,14 @@
 @media (prefers-reduced-motion: reduce) { .tanga-film { animation: none; } }
 /* The film owns the frame: chapter title, hero stat and navigation step aside while it plays. */
 .tanga-deck:has(.tanga-film) :is(.tanga-deck__title, .tanga-scrubber, .tanga-cinema__next, .tanga-cinema__hero, .tanga-cinema__chapter, .tanga-cinema__tools, .tanga-cinema__progress, .tanga-cinema__hint) { visibility: hidden; }
+
+.tanga-deck .tanga-three > .tanga-process-exhibit--factory[hidden],
+.tanga-deck.tanga-deck--cinema .tanga-three > .tanga-process-exhibit--factory[hidden] {
+  display: none !important;
+}
+.tanga-deck--cinema .tanga-three > .tanga-metallurgy-board {
+  display: flex !important;
+}
+.tanga-deck.tanga-deck--cinema:has(.tanga-metallurgy-board) .tanga-deck__title {
+  display: none !important;
+}

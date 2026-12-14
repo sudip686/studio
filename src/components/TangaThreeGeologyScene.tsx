@@ -311,6 +311,7 @@ type ThreeCameraCommand = {
 };
 
 type TangaThreeGeologySceneProps = {
+  metallurgyShot?: string;
   visible: boolean;
   mode: GeologyMode;
   resourceFocus: ResourceFocus;
@@ -1937,23 +1938,6 @@ function drillSegmentsForMode(segments: DrillSegment[], mode: GeologyMode) {
 }
 
 
-function addResourceGhost(stage: THREE.Group, mode: GeologyMode) {
-  const ringMaterial = new THREE.MeshBasicMaterial({
-    color: 0xfacc15,
-    transparent: true,
-    opacity: mode === 'resource' ? 0.22 : 0.34,
-    depthWrite: false,
-  });
-
-  [0, 1, 2].forEach((index) => {
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(1110 + index * 120, 2.4, 8, 144), ringMaterial.clone());
-    halo.rotation.x = Math.PI / 2;
-    halo.scale.set(0.42 + index * 0.025, 1, 1.76 - index * 0.08);
-    halo.position.set(0, SURFACE_Y + 20 + index * 7, 0);
-    stage.add(halo);
-  });
-}
-
 function surfaceRise(x: number, y: number) {
   return (
     Math.sin(x * 0.0038 + y * 0.0014) * 36 +
@@ -2420,6 +2404,7 @@ export type WebGlRecoveryView = {
 const webGlRecoveryViews = new Map<string, WebGlRecoveryView>();
 
 export default function TangaThreeGeologyScene({
+  metallurgyShot,
   visible,
   mode,
   resourceFocus,
@@ -3352,7 +3337,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         return;
       }
 
-      if (command.action === 'geologyPlan' && mode === 'subsurface' && !cinematicRef.current) {
+      if (command.action === 'geologyPlan' && mode === 'subsurface') {
         geologyPlan = true; geologyOblique = false; geologyDepthBlend=0; scene.fog = null;
         setMappedSurfaceStage(true);
         // Reveal each source-map class in place over the terrain. This is a
@@ -3374,7 +3359,11 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         // between the side HUDs. Keep the survey proportions intact with a
         // modest margin around the true mapped bounds.
         const desktop = host.clientWidth >= 1000;
-        const framingMargin = desktop ? host.clientHeight / Math.max(240, host.clientHeight - 330) * 1.08 : 1.34;
+        // The map is a long narrow footprint. A tall reserved-HUD calculation
+        // used to shrink it heavily on desktop. Keep a safe margin for title
+        // and chapter controls while allowing the interpreted footprint to own
+        // more of the clear center between the two side panels.
+        const framingMargin = desktop ? 1.62 : 1.34;
         const halfHeight = Math.max(geologyPlanExtent.z / 2, geologyPlanExtent.x / (camera.aspect * 2)) * framingMargin;
         const distance = Math.min(controls.maxDistance, Math.max(1800, halfHeight / Math.tan(THREE.MathUtils.degToRad(42 / 2))));
         const target = geologyPlanTarget.clone();
@@ -3389,8 +3378,8 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         setStatus('Digitized rock polygons on terrain · north-up · approximate source-grid registration');
         return;
       }
-      if ((command.action === 'geologyTilt' || (command.action === 'geologyPlan' && cinematicRef.current)) && mode === 'subsurface') {
-        const rakingFromPlan = command.action === 'geologyPlan';
+      if (command.action === 'geologyTilt' && mode === 'subsurface') {
+        const rakingFromPlan = geologyPlan;
         const cinematicFrame = cinematicRef.current;
         // The orthographic plan and perspective overhead view have matching
         // spans. Tilt the mapped surface before showing a separate model.
@@ -3893,16 +3882,18 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
     // geology and grade colours close to their source legend colours.
     const isTerrainView = mode === 'topography';
     const isModelView = mode === 'resource' || mode === 'subsurface';
-    scene.add(new THREE.HemisphereLight(0xf3f7fa, isTerrainView ? 0x5b6253 : 0x303d47, isTerrainView ? 0.98 : isModelView ? 1.26 : 1.04));
+    // Lift the presentation fill so terrain and source geometry retain detail
+    // on average office displays without washing out grade colours.
+    scene.add(new THREE.HemisphereLight(0xf3f7fa, isTerrainView ? 0x626958 : 0x39434a, isTerrainView ? 1.08 : isModelView ? 1.34 : 1.12));
     // Low raking key across the mapped ridges: the land stays dimensional
     // without suggesting a different sun position or changing elevation.
-    const key = new THREE.DirectionalLight(isModelView ? 0xfffbf2 : PRESENTATION_SUN_COLOR, isTerrainView ? 1.7 : mode === 'mine_planning' ? 1.9 : 1.52);
+    const key = new THREE.DirectionalLight(isModelView ? 0xfffbf2 : PRESENTATION_SUN_COLOR, isTerrainView ? 1.8 : mode === 'mine_planning' ? 1.95 : 1.62);
     const [east, north, elevation] = PRESENTATION_SUN;
     key.position.set(east, elevation, -north).multiplyScalar(2400);
     key.castShadow = true;
     // Cool fill from opposite side — keeps shadowed slopes readable without
     // washing out the terrain. No shadow casting on the fill (perf + softness).
-    const fill = new THREE.DirectionalLight(isModelView ? 0xd9e2e8 : isTerrainView ? 0xf4edda : 0xa8c5ff, isTerrainView ? 0.76 : mode === 'mine_planning' ? 0.72 : 0.7);
+    const fill = new THREE.DirectionalLight(isModelView ? 0xd9e2e8 : isTerrainView ? 0xf4edda : 0xa8c5ff, isTerrainView ? 0.82 : mode === 'mine_planning' ? 0.8 : 0.78);
     fill.position.set(-1200, 900, -800);
     scene.add(fill);
     // Rim light behind + above — separates ridges from the dark background.
@@ -4307,10 +4298,6 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         throw error;
       }
     };
-
-    if (mode === 'resource') {
-      addResourceGhost(stage, mode);
-    }
 
     const revealItems: SceneRevealItem[] = [];
     let metallurgyRevealQueued = false;
@@ -7187,7 +7174,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           <div className="tanga-three__terrain-tools" aria-label="Survey terrain tools">
             <div className="tanga-three__terrain-tools-head">
               <span>Survey surface · August 2025</span>
-              <small>DTM source 0.66 m · display mesh ≈20 m · 1× vertical</small>
+              <small>True-scale elevation · August 2025 DTM</small>
             </div>
             <div className="tanga-three__terrain-switch" role="group" aria-label="Terrain display">
               <button type="button" aria-pressed={terrainDisplay === 'elevation'} onClick={() => setTerrainDisplay('elevation')}>Elevation</button>
@@ -7416,13 +7403,13 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
           {journeyReadout.includes(' m') && <output className="tanga-drill-interval-readout" aria-live="off">{journeyReadout}</output>}
         </div>}
         {mode==='resource'&&<details className="tanga-three-animation-tools" onToggle={event=>{if(event.currentTarget.open){const legend=event.currentTarget.closest('.tanga-three')?.querySelector<HTMLDetailsElement>('.tanga-three__grade-legend');if(legend?.open)legend.open=false;}}}><summary>Resource reveal</summary><button onClick={()=>{setMotionPaused(false);resourceDrillRevealCommandRef.current?.();}}>Replay source drillhole reveal</button><small>Actual assay intervals shown by hole ID and downhole depth for presentation; this is not drilling chronology.</small><button onClick={()=>{setMotionPaused(false);revealCommand.current?.('resource');}}>Replay block assembly</button><button onClick={()=>revealCommand.current?.('none')}>Restore all displayed blocks</button><button aria-pressed={motionPaused} onClick={()=>setMotionPaused(v=>!v)}>{motionPaused?'Play scene motion':'Pause scene motion'}</button><small>Spatial display reveal only; not geological formation or the estimation process.</small></details>}
-        {legendItems.length > 0 && (
+        {legendItems.length > 0 && mode !== 'subsurface' && (
           <>
           {mode==='drillholes'&&<details className="tanga-three-animation-tools"><summary>Choose a drillhole</summary><label>Recorded hole<select aria-label="Drillhole journey source" value={journeyHole} onChange={e=>{setJourneyHole(e.target.value);journeyCommand.current?.(null);}}>{journeyHoles.map(id=><option key={id}>{id}</option>)}</select></label><button onClick={()=>journeyCommand.current?.(null)}>Stop journey</button><button aria-pressed={motionPaused} onClick={()=>setMotionPaused(v=>!v)}>{motionPaused?'Play scene motion':'Pause scene motion'}</button><p role="status">{journeyReadout}</p><small>The display cuts away foreground terrain. The trace follows recorded intervals, with gaps left unfilled.</small></details>}
           <div className="tanga-three__drill-legend" aria-label="Drillhole legend">
             <div className="tanga-three__drill-legend-head">
               <span>{mode === 'topography' ? 'Surface Legend' : 'Drillhole Legend'}</span>
-              <strong>{mode === 'topography' ? 'Terrain context' : mode === 'metallurgy' ? 'Metallurgy support' : mode === 'subsurface' ? 'Subsurface traces' : 'Assay intervals'}</strong>
+              <strong>{mode === 'topography' ? 'Terrain context' : mode === 'metallurgy' ? 'Metallurgy support' : 'Assay intervals'}</strong>
             </div>
             {mode === 'drillholes' && (
               <div className="tanga-three__assay-ramp" aria-hidden="true">
@@ -7550,7 +7537,7 @@ const cameraShot = cameraShotForMode(mode, lowCamera);
         <details><summary>Reserve &amp; finance basis</summary><p>No verified ore-reserve estimate or financial model is connected to these envelopes. No production rate, recovery, NPV or full-extraction claim is implied.</p></details>
       </section>}
       {mode==='subsurface'&&crossSource&&<GeologyCrossSections source={crossSource} loadSectionBlocks={loadBlocks} onView={(section,flat,move)=>crossViewRef.current?.(section,flat,move)}/>}
-      {mode === 'metallurgy' && <MetallurgyVisualStory paused={motionPaused} onToggle={()=>setMotionPaused(v=>!v)}/>}
+      {mode === 'metallurgy' && <MetallurgyVisualStory authoredShot={metallurgyShot} paused={motionPaused} onToggle={()=>setMotionPaused(v=>!v)}/>}
       {mode === 'resource' && (resourceToolsMount ? createPortal(resourceTools, resourceToolsMount) : resourceTools)}
     </section>
     {visible && /failed|unavailable|exceeded|could not|no contained/i.test(status) && typeof document !== 'undefined' && createPortal(
